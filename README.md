@@ -54,6 +54,7 @@ Testimonial CMS es una plataforma que resuelve el problema de la gestión disper
 - ✅ Separa controladores, reglas de aplicación y repositorios en módulos de NestJS
 - ✅ Expone una **API pública** documentada para desarrolladores
 - ✅ Rastrea **Analíticas de visualización** y clicks en los widgets
+- ✅ Reúne métricas, gráficos, actividad, KPIs y OKRs en una única sección de **Inteligencia de negocio**
 
 ## 🏗️ Arquitectura
 
@@ -64,6 +65,8 @@ graph TB
     
     API --> DB[("💾 PostgreSQL<br>(Prisma)")]
     API --> Worker["⏳ Outbox Processor<br>(polling)"]
+    API --> BI["📊 BI privado<br>overview, desgloses, KPIs/OKRs y actividad"]
+    BI --> DW[("📈 PostgreSQL DW<br>snapshots y engagement")]
     
     Worker -->|Lee eventos pendientes| DB
     Worker -->|POST /webhook| Webhook["🔗 Sistemas de Terceros<br>(Slack, CRM)"]
@@ -74,6 +77,8 @@ graph TB
 ```
 
 > 📐 Diagramas detallados y guía de arquitectura en [docs/technical/01_architecture.md](docs/technical/01_architecture.md)
+
+La administración usa una única ruta de BI: `/admin/business-intelligence`. Incluye Resumen, Desgloses, KPIs y OKRs, Analítica estadística y Actividad. Las rutas antiguas `/admin/analytics` y `/analytics` redirigen a Actividad; el módulo `analytics` conserva el tracking público y los adaptadores de compatibilidad. Las métricas y evaluaciones automáticas proceden del warehouse; la actividad operativa y la gestión de objetivos permanecen en OLTP. Contratos: [BI unificado](docs/modules/api-bi-unified.md) e [interfaz BI](docs/modules/web-business-intelligence.md).
 
 ## 🚀 Quick Start
 
@@ -113,12 +118,14 @@ docker compose up -d postgres
 # Generar cliente Prisma
 npm run db:generate --workspace @testimonial-cms/api
 
-# Aplicar migraciones al esquema de DB
+# Aplicar migraciones al esquema de DB (requiere el ACK explícito definido en AGENTS.md)
 npm run db:migrate --workspace @testimonial-cms/api
 
 # Poblar con datos semilla (Seed)
 npm run db:seed --workspace @testimonial-cms/api
 ```
+
+Usá únicamente una base local o descartable que hayas verificado antes de aplicar migraciones. No ejecutes migraciones, `db push` ni DDL contra un entorno compartido o persistente desde este flujo de inicio rápido.
 
 ### 4. Ejecutar aplicación localmente
 
@@ -245,8 +252,9 @@ Completá los archivos locales a partir de `.env.example`, `apps/api/.env.exampl
 - [x] Patrón Outbox para Webhooks
 - [x] Documentación 360 y modelado Mermaid
 - [x] Panel de control Frontend (Next.js)
+- [x] Inteligencia de negocio unificada (métricas, actividad, KPIs/OKRs y estadística opcional)
 - [ ] Widgets embeddables en React/VanillaJS
-- [ ] Analíticas avanzadas de impresiones
+- [ ] Aceptación integral y habilitación productiva de BI
 
 ## 🤝 Contribuir
 

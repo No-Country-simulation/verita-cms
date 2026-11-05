@@ -1,5 +1,7 @@
 # Auditoría integral del frontend — Impeccable — 2026-10-14
 
+> Documento histórico. Las referencias a una pantalla independiente `/admin/analytics` describen el estado auditado entonces. La interfaz vigente integra esa actividad en [Inteligencia de negocio](../modules/web-business-intelligence.md); `/admin/analytics` ahora redirige a `?view=activity`.
+
 > Seguimiento del 2026-10-18: [validación integral de fase 12](./2026-10-18_frontend_validacion_integral.md). Este documento conserva la auditoría inicial; la implementación local no sustituye los gates de integración pendientes.
 
 ## Resultado y alcance

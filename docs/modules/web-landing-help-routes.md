@@ -24,7 +24,7 @@ El contenido es público y estático; acceder desde un enlace administrativo no 
 | ------------------------- | ---------------------------------------------------------------------------- |
 | `/login`                  | `/admin/login`                                                               |
 | `/dashboard`              | `/admin`                                                                     |
-| `/analytics`              | `/admin/analytics`                                                           |
+| `/analytics`              | `/admin/business-intelligence?view=activity`                                |
 | `/testimonials`           | `/admin/testimonials`                                                        |
 | `/testimonials/[id]`      | `/admin/testimonials?page=1&testimonial=<uuid>`                              |
 | `/testimonials/[id]/edit` | La misma revisión contextual; la acción Editar conserva las reglas vigentes. |

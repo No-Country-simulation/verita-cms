@@ -1,8 +1,8 @@
-# Analítica administrativa
+# Analytics: tracking y compatibilidad
 
-`/admin/analytics` consume `GET /api/v1/analytics/dashboard` mediante la sesión vigente. El controlador mantiene JWT y roles `admin`/`editor`; el tenant procede del contexto autenticado. Los parámetros técnicos de feature flags no controlan este acceso, según la decisión humana de fase 7.
+La pantalla administrativa independiente fue retirada. `/admin/analytics` y el alias `/analytics` redirigen a `/admin/business-intelligence?view=activity`; la interfaz vigente consume exclusivamente rutas privadas `/bi/*`. El módulo `analytics` conserva el tracking público, `GET /analytics/testimonials/:id` y `GET /analytics/dashboard` como adaptador compatible. Para la navegación, filtros, gráficos y actividad actuales consultar [Interfaz de inteligencia de negocio](web-business-intelligence.md) y [contrato BI unificado](api-bi-unified.md).
 
-## Contrato acumulado
+## Contrato acumulado heredado
 
 El envelope conserva `success: true` y `data`. Los campos anteriores `totalViews`, `totalClicks`, `totalPlays` y `events[]` permanecen; se agregan:
 
@@ -17,14 +17,16 @@ El envelope conserva `success: true` y `data`. Los campos anteriores `totalViews
 
 Los conteos por tipo, el primer instante y los eventos recientes usan el mismo filtro de tenant, pertenencia del testimonio y límite temporal, dentro de una transacción de lectura `RepeatableRead`. Se seleccionan las referencias junto con los eventos, con un número fijo de operaciones Prisma; la pantalla no hace una consulta por fila. La configuración del aislamiento no sustituye la validación con PostgreSQL real. Los IDs numéricos de eventos conservan el contrato previo; el adaptador web rechaza valores fuera del entero seguro, en lugar de usar un enlace con un ID redondeado.
 
-La ampliación es aditiva para clientes anteriores. El frontend nuevo requiere los metadatos completos y valida el envelope con Zod, incluidos límite de filas y correspondencia entre `testimonialId` e ID enlazado. Backend y frontend deben publicarse coordinadamente: una respuesta del backend anterior se muestra como error de contrato, sin inventar período ni totales cero.
+La ampliación es aditiva para clientes anteriores. Ninguna pantalla nueva consume este endpoint: Actividad usa `/bi/activity`, con sus propios filtros y límite de veinte filas. El adaptador conserva los metadatos completos y valida el envelope con Zod, incluidos límite de filas y correspondencia entre `testimonialId` e ID enlazado. Backend y clientes de compatibilidad deben publicarse coordinadamente: una respuesta del backend anterior se muestra como error de contrato, sin inventar período ni totales cero.
 
-## Lectura y recuperación
+## Lectura y recuperación del adaptador
 
-La pantalla muestra todos los eventos recibidos hasta el límite informado; se eliminó el recorte adicional a veinte. Traduce visualización/clic/reproducción y muestra autores, extractos y fechas UTC. Los enlaces usan la entrada contextual validada `/admin/testimonials?page=1&testimonial=<uuid>`; el detalle vuelve a comprobar permisos y tenant en la API, aunque el recurso no esté en la página inicial.
+Los clientes compatibles muestran todos los eventos recibidos hasta el límite informado; se eliminó el recorte adicional a veinte. Traducen visualización/clic/reproducción y muestran autores, extractos y fechas UTC. Los enlaces usan la entrada contextual validada `/admin/testimonials?page=1&testimonial=<uuid>`; el detalle vuelve a comprobar permisos y tenant en la API, aunque el recurso no esté en la página inicial.
 
 Las cifras son eventos, no visitantes únicos ni conversiones. Los navegadores pueden bloquear el tracking; los valores describen lo registrado. La ausencia de eventos ofrece revisar historias aprobadas y configurar el enlace público. Una lectura fallida ofrece reintento y no se convierte en un vacío exitoso. La tabla conserva todas sus columnas mediante scroll horizontal con región etiquetada y foco por teclado.
 
-## Verificación de fase 10
+## Evidencia histórica de fase 10
+
+Esta sección registra la implementación anterior de la pantalla retirada; no describe la interfaz administrativa vigente ni altera sus resultados históricos.
 
 Pruebas de repositorio con Prisma simulado verifican alcance, límite, compatibilidad de totales, contexto y vacío. Pruebas web verifican la fila 21, los enlaces, el período, los errores y respuestas inconsistentes. Se agregó un caso PostgreSQL con dos tenants y 51 eventos en `testimonial-persistence.integration.spec.ts`, y se amplió E2E-PUBLISH para leer actividad persistida y abrir su detalle. Estas dos verificaciones reales quedan pendientes cuando Docker no puede iniciar el harness; fixtures de navegador no acreditan persistencia, aislamiento ni sesión reales.

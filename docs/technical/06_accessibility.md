@@ -484,17 +484,17 @@ export const TestimonialsTable: React.FC<TestimonialsTableProps> = ({ testimonia
 
 ---
 
-### 3.3. Navegación del Dashboard
+### 3.3. Navegación del panel (Next App Router)
 
 ```tsx
-// ✅ EJEMPLO: Navegación Accesible del Dashboard
+// ✅ EJEMPLO: Navegación accesible del panel
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/router';
+import { usePathname } from 'next/navigation';
 
 export const DashboardNavigation = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const router = useRouter();
+  const pathname = usePathname();
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -523,7 +523,7 @@ export const DashboardNavigation = () => {
   }, [isMenuOpen]);
 
   return (
-    <nav aria-label="Dashboard" className="bg-surface shadow-md">
+    <nav aria-label="Panel de administración" className="bg-surface shadow-md">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-primary-500 text-white p-2 rounded z-50"
@@ -533,7 +533,7 @@ export const DashboardNavigation = () => {
 
       <div className="container mx-auto px-4 py-3 flex items-center justify-between">
         {/* Logo */}
-        <Link href="/dashboard" className="text-2xl font-bold text-primary-600">
+        <Link href="/admin" className="text-2xl font-bold text-primary-600">
           Testimonial<span className="text-text-primary">CMS</span>
         </Link>
 
@@ -556,40 +556,40 @@ export const DashboardNavigation = () => {
         <ul className="hidden md:flex gap-6" role="menubar" aria-label="Menú principal">
           <li role="none">
             <Link
-              href="/dashboard"
+              href="/admin"
               role="menuitem"
-              aria-current={router.pathname === '/dashboard' ? 'page' : undefined}
-              className={`text-label-md ${router.pathname === '/dashboard' ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
+              aria-current={pathname === '/admin' ? 'page' : undefined}
+              className={`text-label-md ${pathname === '/admin' ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
             >
               Dashboard
             </Link>
           </li>
           <li role="none">
             <Link
-              href="/testimonials"
+              href="/admin/testimonials"
               role="menuitem"
-              aria-current={router.pathname.startsWith('/testimonials') ? 'page' : undefined}
-              className={`text-label-md ${router.pathname.startsWith('/testimonials') ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
+              aria-current={pathname.startsWith('/admin/testimonials') ? 'page' : undefined}
+              className={`text-label-md ${pathname.startsWith('/admin/testimonials') ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
             >
               Testimonios
             </Link>
           </li>
           <li role="none">
             <Link
-              href="/analytics"
+              href="/admin/business-intelligence?view=activity"
               role="menuitem"
-              aria-current={router.pathname.startsWith('/analytics') ? 'page' : undefined}
-              className={`text-label-md ${router.pathname.startsWith('/analytics') ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
+              aria-current={pathname === '/admin/business-intelligence' ? 'page' : undefined}
+              className={`text-label-md ${pathname === '/admin/business-intelligence' ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
             >
-              Analíticas
+              Inteligencia de negocio
             </Link>
           </li>
           <li role="none">
             <Link
-              href="/settings"
+              href="/admin/settings"
               role="menuitem"
-              aria-current={router.pathname === '/settings' ? 'page' : undefined}
-              className={`text-label-md ${router.pathname === '/settings' ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
+              aria-current={pathname === '/admin/settings' ? 'page' : undefined}
+              className={`text-label-md ${pathname === '/admin/settings' ? 'text-primary-600 font-medium' : 'text-text-secondary hover:text-text-primary'}`}
             >
               Configuración
             </Link>
@@ -607,40 +607,40 @@ export const DashboardNavigation = () => {
           <ul className="space-y-2">
             <li role="none">
               <Link
-                href="/dashboard"
+                href="/admin"
                 role="menuitem"
                 onClick={() => setIsMenuOpen(false)}
-                className={`block px-4 py-2 rounded ${router.pathname === '/dashboard' ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
+                className={`block px-4 py-2 rounded ${pathname === '/admin' ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
               >
                 Dashboard
               </Link>
             </li>
             <li role="none">
               <Link
-                href="/testimonials"
+                href="/admin/testimonials"
                 role="menuitem"
                 onClick={() => setIsMenuOpen(false)}
-                className={`block px-4 py-2 rounded ${router.pathname.startsWith('/testimonials') ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
+                className={`block px-4 py-2 rounded ${pathname.startsWith('/admin/testimonials') ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
               >
                 Testimonios
               </Link>
             </li>
             <li role="none">
               <Link
-                href="/analytics"
+                href="/admin/business-intelligence?view=activity"
                 role="menuitem"
                 onClick={() => setIsMenuOpen(false)}
-                className={`block px-4 py-2 rounded ${router.pathname.startsWith('/analytics') ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
+                className={`block px-4 py-2 rounded ${pathname === '/admin/business-intelligence' ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
               >
-                Analíticas
+                Inteligencia de negocio
               </Link>
             </li>
             <li role="none">
               <Link
-                href="/settings"
+                href="/admin/settings"
                 role="menuitem"
                 onClick={() => setIsMenuOpen(false)}
-                className={`block px-4 py-2 rounded ${router.pathname === '/settings' ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
+                className={`block px-4 py-2 rounded ${pathname === '/admin/settings' ? 'bg-primary-50 text-primary-600' : 'hover:bg-surface-subtle'}`}
               >
                 Configuración
               </Link>

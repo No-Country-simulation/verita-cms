@@ -1,6 +1,6 @@
 # BI unificado: contrato de evolución
 
-**Avance 2026-11-01:** fases 1–2 aprobadas; fase 3 aprobada y fase 4 implementada/verificada localmente, pendiente de revisión/ACK. Registradas las lecturas analíticas y los recursos KPI/OKR/avances. Schema autorizado y migración aditiva incorporados; aplicada únicamente en PostgreSQL propio descartable. No se aplicó a bases persistentes. La interfaz unificada y retirada de Analítica están implementadas; aceptación integral del sistema pendiente de fase 5.
+**Avance 2026-11-05:** fases 1–4 aprobadas; fase 5 está autorizada, pero aún no fue ejecutada ni aceptada integralmente. Están registradas las lecturas analíticas y los recursos KPI/OKR/avances. Schema autorizado y migración aditiva incorporados; aplicada únicamente en PostgreSQL propio descartable. No se aplicó a bases persistentes. La interfaz unificada y retirada de Analítica están implementadas.
 
 Complementa [BI actual](api-business-intelligence.md), [estadística](api-bi-statistics.md), [operación](api-bi-operations.md) y [plan HITL](../plan/2026-10-31_feat-bi-unificado.md). El catálogo de autoridad es `apps/api/src/modules/business-intelligence/contracts/metric-catalog.ts`; validadores y tipos están en el mismo directorio. Fórmulas del catálogo son definiciones semánticas, nunca SQL ejecutable construido desde texto del cliente.
 

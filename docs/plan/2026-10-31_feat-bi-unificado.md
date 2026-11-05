@@ -1,6 +1,6 @@
 # Unificación y ampliación de BI
 
-**Fecha:** 2026-10-31. **Estado:** fase 1 aprobada; fase 2 aprobada; fase 3 aprobada; fase 4 [Actual] implementada y verificada localmente, pendiente de revisión/ACK; fase 5 pendiente de ACK.
+**Fecha:** 2026-10-31. **Estado:** fases 1–4 aprobadas; fase 5 [Actual] autorizada, aún sin ejecución ni aceptación integral.
 
 **Autorización inicial:** el usuario solicitó «PLEASE IMPLEMENT THIS PLAN» y reprodujo el plan completo, incluyendo ejecución por fases y ACK del repositorio. Autoriza la fase 1; no agrupar fases ni interpretar esto como autorización de DDL persistente, modificación directa del schema, infraestructura o despliegue.
 
@@ -28,8 +28,8 @@ Cuatro entidades OLTP con FK por empresa y auditoría existente. Progreso crecie
 | 1. Contratos y diseño | Aprobada | Catálogo, validadores/tipos, contrato HTTP/temporal/permisos, borradores SQL/Prisma y verificación offline. Sin activación. |
 | 2. Datos y mediciones | Aprobada | Separar datos base de jobs stats; consultas DW, cohortes, filtros, comparaciones y evaluador compartido. PostgreSQL descartable/ACL y benchmark autorizados por separado. |
 | 3. Gestión y API | Aprobada | Tras ACK de schema, promover borradores con migración nueva, generar cliente; recursos KPI/OKR/avances, CAS, auditoría, idempotencia, asignaciones y cierre. Nuevos HTTP privados. |
-| 4. Interfaz y legado | [Actual] | Resumen/desgloses/gráficos/filtros, gestión KPI/OKR, Actividad operativa; única entrada BI, redirección y eliminación del feature antiguo, adaptadores compatibles. |
-| 5. Aceptación integral | Pendiente de ACK | Recorridos reales admin/editor/dos empresas, escritorio/móvil; caída DW, regresión, migración/ACL/restauración y documentación de habilitación. Sin despliegue remoto. |
+| 4. Interfaz y legado | Aprobada | Resumen/desgloses/gráficos/filtros, gestión KPI/OKR, Actividad operativa; única entrada BI, redirección y eliminación del feature antiguo, adaptadores compatibles. |
+| 5. Aceptación integral | [Actual] | Autorizada; aún sin ejecución. Recorridos reales admin/editor/dos empresas, escritorio/móvil; caída DW, regresión, migración/ACL/restauración y documentación de habilitación. Sin despliegue remoto. |
 
 Cada fase termina con evidencia y commit sugerido; no marcar la siguiente como actual antes del ACK. Preparar todo el contenido revisable de la fase antes de solicitar aprobación de un paso protegido. Tests sólo contra recursos propios descartables verificados, sin usar DSN implícitos de entornos existentes.
 

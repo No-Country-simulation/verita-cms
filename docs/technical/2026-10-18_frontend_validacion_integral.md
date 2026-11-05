@@ -1,5 +1,7 @@
 # Frontend integral — validación de fase 12
 
+> Documento histórico. Las referencias a la pantalla independiente `/admin/analytics` corresponden a la evidencia de esta validación. La navegación actual está centralizada en [Inteligencia de negocio](../modules/web-business-intelligence.md).
+
 **Fecha:** 2026-10-18. **Rama:** `codex/mejoras-integrales-frontend`. **Base de medición:** `fa7838b5feab8d699087a9eb10576f910ef115e3`. **Implementación registrada:** `b14c1bef5e8797011f7f224fd7290fb4de60140a`, con ACK humano recibido el 2026-10-18. Este informe acompaña el [plan HITL](../plan/2026-10-14_feat-mejoras-integrales-frontend.md); no declara aceptación de integración ni despliegue.
 
 ## Resultado y alcance

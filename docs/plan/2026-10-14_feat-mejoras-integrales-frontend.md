@@ -1,5 +1,7 @@
 # Mejoras integrales del frontend — ejecución por fases HITL
 
+> Contexto histórico: las fases de este plan que citan `/admin/analytics` documentan la interfaz existente en 2026-10-14. La ruta actual redirige a `/admin/business-intelligence?view=activity`; el contrato vigente está en [BI unificado](../modules/api-bi-unified.md).
+
 **Inicio:** 2026-10-14. **Estado:** En progreso — fase 12 registrada en `b14c1be` y aprobada por ACK humano. Aceptación integral pendiente: CI de PR #11 falló en la traducción de una restricción de historial; corrección local en validación. Seis E2E y checks del SHA corregido aún requeridos.
 
 **Rama:** `codex/mejoras-integrales-frontend`. **Base:** `main`, `aa45b31`.  

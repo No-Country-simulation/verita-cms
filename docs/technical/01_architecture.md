@@ -1,6 +1,6 @@
 # Arquitectura Técnica
 
-**Estado del código (2026-10-02):** La API usa PostgreSQL para el outbox, el ledger de entregas, los leases y los intentos. Cada réplica NestJS procesa por polling cada 3 s; Redis 7 se usa para cuotas atómicas y caché pública compartida. No hay BullMQ ni servicio worker separado. Hay instrumentación RED, métricas de outbox y trazas OTLP opcionales en el código; la infraestructura de alertas, staging y producción requiere verificación de despliegue. Los diagramas y ejemplos marcados como objetivo/histórico no representan el runtime actual.
+**Estado del código (2026-11-05):** La API usa PostgreSQL para el outbox, el ledger de entregas, los leases y los intentos. Cada réplica NestJS procesa el outbox por polling cada 3 s; no hay BullMQ ni un worker de outbox separado. Redis 7 se usa para cuotas atómicas y caché pública compartida. BI incorpora un worker/warehouse separado y una API privada `/bi/*`; su única interfaz concentra resumen, desgloses, KPIs/OKRs, estadística, actividad y operación. Las rutas de Analytics administrativas redirigen a BI, mientras el tracking público permanece en `analytics`. Hay instrumentación RED, métricas de outbox y trazas OTLP opcionales en el código; la infraestructura de alertas, staging y producción requiere verificación de despliegue. Los diagramas y ejemplos marcados como objetivo/histórico no representan el runtime actual.
 
 ## 1. Visión General (C4 Model - Level 1)
 
@@ -32,6 +32,8 @@ flowchart TD
         S6[(PostgreSQL<br/>Base de datos principal)]
         S7[(Redis 7<br/>cuotas y caché pública)]
         S8[(Cloudinary<br/>Almacenamiento multimedia)]
+        S9[BI privado y ETL<br/>métricas, objetivos y operación]
+        S10[(PostgreSQL DW<br/>staging / dw / etl)]
     end
 
     U1 --> S1
@@ -42,12 +44,15 @@ flowchart TD
     S1 --> S3
     S1 --> S4
     S1 --> S5
+    S1 --> S9
 
     S2 --> S6
     S3 --> S6
     S3 --> S7
     S4 --> S6
     S5 --> S6
+    S9 -->|lecturas OLTP acotadas| S6
+    S9 --> S10
 
     S3 -.->|Subida de imágenes/videos| E2
     S3 -.->|Embed de videos| E1
@@ -123,12 +128,14 @@ flowchart LR
 
 **Evolución temporal (2026-10-09):** el warehouse incorpora instante/fecha UTC en detalle y cabecera de corte, incluso vacío. Dashboard consulta sólo `dw`; control, leases y métricas permanecen en `etl`. Las FK conservan trazabilidad de runs. Expansión/backfill/cierre requieren mantenimiento BI; la [validación temporal](../operations/20_bi_snapshot_time_validation.md) registra costos y restauración en PostgreSQL descartable. Aceptación productiva y separación real de recursos siguen pendientes.
 
+**Unificación BI (2026-11-05):** las fases 1–4 están aprobadas y la fase 5 está autorizada, sin ejecución ni aceptación integral aún. La interfaz `/admin/business-intelligence` es la única superficie administrativa de análisis: Resumen, Desgloses, KPIs y OKRs, Analítica estadística, Actividad y un grupo administrativo. `GET /bi/overview`, `breakdowns`, `filter-options`, `activity`, `metric-catalog` y los recursos KPI/OKR son privados; `/bi/dashboard` se conserva sólo como adaptador de compatibilidad. Actividad y gestión de metas usan OLTP; gráficos y evaluaciones automáticas usan DW y se muestran indisponibles si éste falla, sin consultas analíticas de sustitución. Ver [contrato unificado](../modules/api-bi-unified.md) y [plan](../plan/2026-10-31_feat-bi-unificado.md).
+
 | Módulo/Servicio | Responsabilidad Principal | Endpoints Clave | Escalabilidad | Persistencia |
 |-----------------|---------------------------|-----------------|---------------|--------------|
 | **Auth Module** | Registro, login, refresh tokens, gestión de roles y permisos | `/auth/login`, `/auth/refresh`, `/auth/logout`, `/users` | Horizontal (stateless) | PostgreSQL (users, refresh_tokens, roles, permissions) |
 | **Testimonial Module** | CRUD de testimonios, moderación, asignación de tags/categorías, cálculo de scoring | `/testimonials`, `/testimonials/:id/moderate`, `/testimonials?sort=top` | Horizontal | PostgreSQL + Redis (caching de listas públicas) |
-| **Analytics Module** | Recepción de vistas/clicks y reportes | `/analytics/events`, `/analytics/dashboard` | Horizontal | PostgreSQL (eventos), Redis para cuotas de ruta |
-| **Business Intelligence ETL** | Extracción por empresa, snapshots e interacción diaria reconciliada | CLI `bi:etl`; sin HTTP propio en fase 3 | Una empresa por vez; leases coordinan procesos | PostgreSQL OLTP (lectura de vistas), PostgreSQL DW independiente (DML) |
+| **Analytics Module** | Tracking público de vistas/clicks/reproducciones y adaptadores de compatibilidad | `/analytics/events`, `/analytics/dashboard`, `/analytics/testimonials/:id` | Horizontal | PostgreSQL (eventos), Redis para cuotas de ruta |
+| **Business Intelligence** | Extracción por empresa, snapshots, gráficos, evaluaciones automáticas y gobierno KPI/OKR | CLI `bi:etl`; API privada `/bi/*`; `/bi/dashboard` compatible | Una empresa por vez para ETL; API horizontal; leases coordinan procesos | OLTP para actividad/gobierno; PostgreSQL DW independiente para análisis |
 | **Webhook Module** | Registro de destinos, outbox, entregas e intentos | `/webhooks`, `/webhooks/:id/deliveries` | Poller dentro de cada réplica API | PostgreSQL (outbox, ledger, intentos); sin cola Redis |
 | **Feature Flags Module** | Consulta y actualización de feature flags por tenant | `/flags`, `/flags/:name` | Horizontal | PostgreSQL (feature_flags, tenant_feature_flags) |
 | **OutboxProcessor** | Reclama entregas con lease y las envía con concurrencia acotada | (no expone API propia) | Una instancia dentro de cada réplica API | PostgreSQL |
@@ -263,7 +270,7 @@ La matriz siguiente describe el software implementado y señala las capacidades 
 | **Frontend Language** | TypeScript | 5.x | Type safety, mejor mantenimiento, compartir tipos con backend | JavaScript |
 | **Styling** | Tailwind CSS | 3.x | Utility‑first, consistencia, rápido desarrollo | CSS Modules, SASS (más manual) |
 | **Testing Backend** | Jest | 30.2.0 | Pruebas unitarias e integración PostgreSQL | Mocha, Vitest |
-| **Testing Frontend** | Vitest + React Testing Library | 3.2.7 | Pruebas de componentes y adaptadores | Playwright aún no implementado |
+| **Testing Frontend** | Vitest + React Testing Library; Playwright para E2E | 3.2.7 / Playwright fijado en web | Pruebas de componentes, adaptadores y recorridos E2E separados | E2E no sustituye pruebas unitarias o de integración |
 | **CI/CD** | GitHub Actions | - | Suite completa para ambas apps | GitLab CI, CircleCI |
 | **Containerization** | Docker | 24.x | Portabilidad, desarrollo y producción consistentes | Podman, containerd |
 | **Orchestration** | Docker Compose local | - | Staging y producción aún no desplegados ni verificados | Alojamiento de demostración por definir |
