@@ -345,10 +345,11 @@ test('E2E-PUBLISH captura, aprobación y publicación persisten y aparecen en el
   }
   await page.goto('/admin/analytics');
   await expect(
-    page.getByText(/Acumulado desde el primer evento registrado/),
+    page.getByText(/Consulta operativa de eventos/),
   ).toBeVisible();
-  await expect(page.getByText(/Observado:/)).toContainText('UTC');
-  await expect(page.getByText(/hasta 50 eventos recientes/)).toBeVisible();
+  await expect(page.getByText(/Filtros activos:/)).toContainText('UTC');
+  await expect(page).toHaveURL(/business-intelligence\?view=activity/);
+  await expect(page.getByText(/20 filas por página/)).toBeVisible();
   const contextLink = page
     .getByRole('link', { name: authorName, exact: true })
     .first();

@@ -1,13 +1,13 @@
 # BI unificado: contrato de evolución
 
-**Avance 2026-11-01:** fases 1–2 aprobadas; fase 3 implementada y verificada localmente, pendiente de revisión/ACK. Registradas las lecturas analíticas y los recursos KPI/OKR/avances. Schema autorizado y migración aditiva incorporados; aplicada únicamente en PostgreSQL propio descartable. No se aplicó a bases persistentes. La interfaz unificada y retirada de Analítica corresponden a fase 4; aceptación integral del sistema, a fase 5.
+**Avance 2026-11-01:** fases 1–2 aprobadas; fase 3 aprobada y fase 4 implementada/verificada localmente, pendiente de revisión/ACK. Registradas las lecturas analíticas y los recursos KPI/OKR/avances. Schema autorizado y migración aditiva incorporados; aplicada únicamente en PostgreSQL propio descartable. No se aplicó a bases persistentes. La interfaz unificada y retirada de Analítica están implementadas; aceptación integral del sistema pendiente de fase 5.
 
 Complementa [BI actual](api-business-intelligence.md), [estadística](api-bi-statistics.md), [operación](api-bi-operations.md) y [plan HITL](../plan/2026-10-31_feat-bi-unificado.md). El catálogo de autoridad es `apps/api/src/modules/business-intelligence/contracts/metric-catalog.ts`; validadores y tipos están en el mismo directorio. Fórmulas del catálogo son definiciones semánticas, nunca SQL ejecutable construido desde texto del cliente.
 
 ## 1. Superficies y fronteras
 
 - Navegación única: Resumen, Desgloses, KPIs y OKRs, Analítica estadística, Actividad; grupo administrativo con las vistas operativas existentes. Mantener sus enlaces guardados y restricciones por rol.
-- `/admin/analytics` redirige a `/admin/business-intelligence?view=activity` en fase 4. El feature antiguo desaparece entonces, no en fase 1.
+- `/admin/analytics` y el alias `/analytics` redirigen a `/admin/business-intelligence?view=activity`. La pantalla y `features/analytics` fueron retirados en fase 4.
 - Todas las lecturas analíticas y evaluaciones automáticas usan DW. Actividad y gestión de metas son operaciones OLTP explícitas, nunca sustitutos ante caída de DW. No leer textos/autores para gráficos, rankings o evaluación automática.
 - Actividad privada conserva autores/extractos operativos existentes; esos datos no se exportan al warehouse ni se incluyen en métricas o logs.
 - `BI_ENABLED=false` conserva el comportamiento de los endpoints BI existentes. Los nuevos análisis tampoco abren conexión. Actividad y definiciones/avances OLTP no dependen de la disponibilidad ni del flag de DW; una evaluación automática se representa indisponible. El middleware privado y JWT/RBAC se aplican a todos los controladores nuevos, incluso en errores.
@@ -49,7 +49,7 @@ Fuera de cobertura de reconciliación conocida, indicar `OUTSIDE_COVERAGE` en co
 
 `unified-bi.types.ts` fija los datos de respuesta: `BiOverview`, `BiBreakdowns`, `BiActivity`, `BiKpi`, `BiObjective` y sus procedencias. Aplicar validación equivalente en web al implementar sus adaptadores; los tipos no reemplazan validación de HTTP ni permisos.
 
-## 3. API implementada y compatibilidad pendiente
+## 3. API implementada y compatibilidad
 
 Todas las rutas usan `/api/v1`, envelope existente `{success:true,data}` y, para listas, `data[]`/`meta` del interceptor. Métodos de mutación validan body estricto y query vacía; actor y tenant sólo de sesión. Lecturas 120/min; escrituras de metas 20/min, dentro del mecanismo actual. `Cache-Control: private, no-store` también en errores. UUID de recursos ajenos da 404; rol insuficiente, 403; versión incompatible, 409.
 
@@ -60,6 +60,7 @@ Todas las rutas usan `/api/v1`, envelope existente `{success:true,data}` y, para
 | `GET /bi/overview` | Admin/editor; consulta analítica común; `bi_overview_v1`, métricas, procedencias, comparación y hasta 366 filas diarias. |
 | `GET /bi/breakdowns` | Admin/editor; mismo rango/filtros; `bi_breakdowns_v1`, categorías/tags, estados, rating, fuentes y ranking de 20. Listas categorías/tags hasta 50, `totalGroups` exacto y `truncated`; no inventar «Otros» ni recalcular porcentajes sobre subtotal. |
 | `GET /bi/activity` | Admin/editor; fechas, `eventType` y `source` repetibles, `page` de 1–10000; 20 eventos por página. Envelope `data[]` de eventos y `meta:{total,page,limit:20,observedAt,source:'operational',range}`; IDs de eventos como strings decimales. |
+| `GET /bi/assignees` | Sólo admin; página de20 usuarios activos admin/editor de la propia empresa, `{id,email}` en respuesta privada operativa; sin exportación a DW. |
 | `GET /bi/kpis`, `GET /bi/objectives` | Admin/editor; `page`, estado y responsable opcionales, 20 por página; orden período final DESC/ID DESC. Evaluaciones agrupadas por alcance, sin una conexión/query por tarjeta. |
 | `GET /bi/kpis/:id`, `GET /bi/objectives/:id` | Admin/editor; recurso con evaluación/avance, versiones y estado. Objetivo incluye hasta 20 resultados clave. |
 | `POST /bi/kpis`, `POST /bi/objectives` | Admin; definición, creación en borrador, 201. Validar responsable activo de la misma empresa, admin/editor. |
@@ -76,7 +77,7 @@ Las mutaciones devuelven recibos estables dentro del envelope: crear/editar/tran
 
 POST exige `Idempotency-Key` vigente con el mecanismo OLTP existente: mismo actor/tenant/ruta/contenido recupera respuesta; clave con contenido distinto, 409. PATCH usa CAS; conflicto obliga a releer y revisar, nunca sobrescribir. Auditoría, cambio y recibo idempotente se confirman juntos. Preparar la captura DW y validar pertenencia de filtros precede a la transacción de escritura; un replay completado devuelve el recibo guardado sin repetir esa preparación. Las claves duran 24 horas conforme al mecanismo existente. Crear/editar un alcance con UUID de categoría/tag exige validarlo contra dimensiones históricas de la empresa en DW; sin ese dato disponible se rechaza el nuevo alcance, sin sustituirlo por consultas analíticas OLTP. Una definición sin UUID de dimensiones, un avance manual y un replay completado no requieren esa validación DW. El detalle de errores no incluye datos de driver, SQL ni payloads.
 
-**Pendiente de fase 4:** `GET /analytics/dashboard` conservará su forma acumulada y tope de 50 mediante el servicio de actividad compartido. Sus números antiguos conservan límites seguros; no redondear IDs grandes. `/bi/dashboard` conserva su semántica de último corte global y rango sólo en series/engagement, delegando al motor común con ese modo explícito. Ninguna nueva pantalla consumirá esos adaptadores. Tracking público y `/analytics/testimonials/:id` permanecen.
+`GET /analytics/dashboard` conserva su forma acumulada y tope de 50 mediante un único lector operativo de actividad compartido, con ámbito acumulado explícito. La nueva actividad selecciona rango/tipo/fuente y límite20 sobre ese mismo lector. Sus números antiguos conservan límites seguros; no redondear IDs grandes. `/bi/dashboard` conserva su semántica de último corte global y rango sólo en series/engagement, delegando a los lectores y al evaluador común con modo interno `latest_legacy`; conserva categorías por clave DW numérica, los ceros históricos de eventos y CTR numérico redondeado a2 decimales. Ese adaptador no necesita acceso a taxonomía/estadística opcionales. El nuevo `/bi/overview` conserva corte al cierre y cobertura explícita; el modo legado nunca se toma desde query HTTP. Ninguna nueva pantalla consume esos adaptadores. Tracking público y `/analytics/testimonials/:id` permanecen.
 
 ## 4. Objetivos, progreso y persistencia
 
@@ -117,3 +118,9 @@ No se propone DDL DW nuevo para estas capacidades en fase 1: 0001–0005 ya cont
 Web: filtros explícitos y compartidos entre Resumen/Desgloses, chips y restablecer; cambios de dimensión no alteran ventanas de estadística o alcances de objetivos. Conservar gráficos estadísticos, tablas y CSV actuales. Nuevas gráficas Recharts con alternativa tabular, labels/unidades y teclado; barras de categorías/tags activan filtros. Máximos de ranking 20, listas de desgloses 50 y todos los límites visibles. CSV sólo respuesta autorizada visible, incluyendo rango/alcance/procedencia/truncamiento; neutralización de fórmulas igual que exportación actual. No incluir otros datos ocultos para exportar.
 
 Verificación local de fase 3: 184 casos en 19 suites de API/lógica/regresión, 14 casos OLTP y 13 DW contra PostgreSQL 18.6 propios descartables. Tipos y ESLint afectados aprobados. HTTP prueba JWT, RBAC, CSRF, cuotas, respuestas privadas y contratos; credenciales y almacén de cuotas están simulados. OLTP ejecuta persistencia, auditoría, CAS, idempotencia y actividad reales con padres sintéticos y permiso comercial simulado. Esto no acredita el recorrido con AuthService/billing/Redis reales ni despliegue o capacidad productiva. La matriz integral, UI/CSV y navegador continúan pendientes en fases 4–5. [Evidencia y reproducción](../plan/2026-10-31_feat-bi-unificado.md).
+
+## 6. Verificación de la interfaz y adaptadores (2026-11-01)
+
+Fase4:120 casos web,187 casos API/regresión y30 casos PostgreSQL propios (15 OLTP/15 DW). Las pruebas DW distinguen expresamente corte global legado de cierre de período, mantienen claves de categoría numéricas y prueban el adaptador sin privilegios de tablas opcionales. Actividad usa una única consulta de agregado y una de filas, con el mismo snapshot/tenant/marca de observación para ambos contratos; Unicode y cantidades/IDs seguros se verifican en SQL. `/analytics/dashboard` rechaza un ID fuera de su contrato Number antes de redondearlo; `/bi/activity` lo conserva como string.
+
+Build web, tipos y lint afectado aprobados. Navegador de fase4 utiliza Next/Chrome reales con API interceptada sintética y no reemplaza el recorrido integral de fase5. El test E2E crítico existente fue actualizado a la redirección/actividad BI; no se afirma haber ejecutado aquí todo ese gate con los servicios reales. No hubo aplicación persistente de migraciones ni despliegue. [Plan y reproducción](../plan/2026-10-31_feat-bi-unificado.md).

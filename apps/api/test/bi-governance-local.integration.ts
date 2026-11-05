@@ -30,7 +30,7 @@ run('BI governance additive SQL on an owned PostgreSQL cluster',()=>{
     admin=new PrismaClient({datasources:{db:{url:url.toString()}},log:[]});
     // Minimal parent tables test declared BI FKs, not the full CMS/auth runtime.
     await admin.$executeRaw`CREATE TABLE tenants(id uuid PRIMARY KEY)`;
-    await admin.$executeRaw`CREATE TABLE users(id uuid PRIMARY KEY,tenant_id uuid NOT NULL REFERENCES tenants(id),is_active boolean NOT NULL DEFAULT true,UNIQUE(tenant_id,id))`;
+    await admin.$executeRaw`CREATE TABLE users(id uuid PRIMARY KEY,tenant_id uuid NOT NULL REFERENCES tenants(id),email text NOT NULL DEFAULT 'synthetic@example.test',is_active boolean NOT NULL DEFAULT true,UNIQUE(tenant_id,id))`;
     await admin.$executeRaw`CREATE TABLE roles(id int PRIMARY KEY,code text NOT NULL)`;
     await admin.$executeRaw`CREATE TABLE user_roles(user_id uuid NOT NULL REFERENCES users(id),role_id int NOT NULL REFERENCES roles(id),PRIMARY KEY(user_id,role_id))`;
     await admin.$executeRaw`CREATE TABLE audit_logs(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,tenant_id uuid REFERENCES tenants(id),user_id uuid REFERENCES users(id),action text NOT NULL,resource_type text NOT NULL,resource_id text,metadata jsonb,created_at timestamptz(3) NOT NULL DEFAULT now())`;
@@ -51,6 +51,16 @@ run('BI governance additive SQL on an owned PostgreSQL cluster',()=>{
   afterAll(async()=>{
     await admin?.$disconnect();if(started)await exec('pg_ctl',['-D',join(root,'data'),'-m','immediate','-w','stop']);
     if(root)await rm(root,{recursive:true,force:true});
+  });
+  it('lists same-tenant admin/editor assignees and rejects editors',async()=>{
+    const actor={userId:adminId,tenantId:tenant,roles:['admin'],isActive:true} as AuthenticatedUser;
+    const inactive=randomUUID();await admin.$executeRaw`INSERT INTO users(id,tenant_id,is_active) VALUES(${inactive}::uuid,${tenant}::uuid,false)`;
+    await admin.$executeRaw`INSERT INTO user_roles VALUES(${inactive}::uuid,2)`;
+    await admin.$executeRaw`INSERT INTO user_roles VALUES(${foreign}::uuid,2) ON CONFLICT DO NOTHING`;
+    const page=await repository.assignees(actor,{page:1});
+    expect(page.meta).toEqual({page:1,limit:20,total:2});
+    expect(new Set(page.items.map(row=>row.id))).toEqual(new Set([owner,adminId]));
+    expect(()=>repository.assignees({...actor,roles:['editor']},{page:1})).toThrow();
   });
   it('supports the generated Prisma models against the actual migration',async()=>{
     expect(await admin.biObjective.findUnique({where:{id:objective}})).toMatchObject({tenantId:tenant,state:'draft',version:0});
@@ -167,7 +177,7 @@ run('BI governance additive SQL on an owned PostgreSQL cluster',()=>{
     await admin.$executeRaw`CREATE TABLE testimonials(id uuid PRIMARY KEY,tenant_id uuid NOT NULL REFERENCES tenants(id),author_name text NOT NULL,content text NOT NULL)`;
     await admin.$executeRaw`CREATE TABLE analytics_event_types(id int PRIMARY KEY,code text NOT NULL)`;
     await admin.$executeRaw`CREATE TABLE analytics_events(id bigint PRIMARY KEY,tenant_id uuid NOT NULL REFERENCES tenants(id),testimonial_id uuid NOT NULL REFERENCES testimonials(id),event_type_id int NOT NULL REFERENCES analytics_event_types(id),source text NOT NULL,created_at timestamptz NOT NULL)`;
-    await admin.$executeRaw`INSERT INTO testimonials VALUES(${story}::uuid,${tenant}::uuid,'Synthetic own','Synthetic observed content'),(${foreignStory}::uuid,${other}::uuid,'Synthetic foreign','Synthetic foreign content')`;
+    await admin.$executeRaw`INSERT INTO testimonials VALUES(${story}::uuid,${tenant}::uuid,'Synthetic own',${'😀'.repeat(180)}),(${foreignStory}::uuid,${other}::uuid,'Synthetic foreign','Synthetic foreign content')`;
     await admin.$executeRaw`INSERT INTO analytics_event_types VALUES(1,'view'),(2,'click'),(3,'play')`;
     await admin.$executeRaw`INSERT INTO analytics_events SELECT 9007199254740993+i,${tenant}::uuid,${story}::uuid,(i%3)+1,CASE WHEN i%2=0 THEN 'widget' ELSE 'custom' END,statement_timestamp() FROM generate_series(0,21) i`;
     await admin.$executeRaw`INSERT INTO analytics_events VALUES(1,${other}::uuid,${foreignStory}::uuid,1,'widget',statement_timestamp())`;
@@ -177,6 +187,9 @@ run('BI governance additive SQL on an owned PostgreSQL cluster',()=>{
     expect(page1.items.every(item=>item.testimonial.id===story)).toBe(true);expect(BigInt(page1.items[0]!.id)).toBeGreaterThan(BigInt(Number.MAX_SAFE_INTEGER));
     expect((await activity.read(tenant,{source:'other'})).meta.total).toBe(11);
     expect((await activity.read(other,{})).meta.total).toBe(1);
+    expect(page1.items[0]!.testimonial.excerpt).toBe('😀'.repeat(160));
+    expect(await activity.legacy(other)).toMatchObject({totalViews:1,totalClicks:0,totalPlays:0,recentEventsLimit:50,events:[{id:1}]});
+    await expect(activity.legacy(tenant)).rejects.toThrow('BI_COUNT_OUT_OF_RANGE');
   });
 
 });

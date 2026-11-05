@@ -21,7 +21,7 @@ beforeEach(() => {
 it.each([
   [Login, '/admin/login'],
   [Dashboard, '/admin'],
-  [Analytics, '/admin/analytics'],
+  [Analytics, '/admin/business-intelligence?view=activity'],
   [Testimonials, '/admin/testimonials'],
   [Users, '/admin/users'],
   [Keys, '/admin/api-keys'],

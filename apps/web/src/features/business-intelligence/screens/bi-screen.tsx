@@ -20,7 +20,10 @@ import {
   biFailure,
 } from '../components/shared';
 import StatisticsView from './statistics-view';
-import SummaryView from './summary-view';
+import AnalyticalView from './analytical-view';
+import ActivityView from './activity-view';
+import GoalsView from './goals-view';
+import { parseScope, scopeChanges } from '../analytical-query';
 import RunsView, { type Navigate } from './runs-view';
 import OperationView from './operation-view';
 import SettingsView from './settings-view';
@@ -34,10 +37,12 @@ function BiWorkspace({
   fetchApi,
   isAdmin,
   tenantName,
+  userId,
 }: {
   fetchApi: SessionFetch;
   isAdmin: boolean;
   tenantName: string;
+  userId: string;
 }) {
   const router = useRouter();
   const search = useSearchParams();
@@ -64,7 +69,7 @@ function BiWorkspace({
   const status = useBiResource(
     load,
     Boolean(query) &&
-      query?.view !== 'statistics' &&
+      ['runs', 'operation', 'settings', 'audit'].includes(query?.view ?? '') &&
       (query?.view !== 'audit' || isAdmin),
     statusInterval,
     refreshKey,
@@ -88,7 +93,10 @@ function BiWorkspace({
     !status.data;
   const views = [
     ['summary', 'Resumen'],
+    ['breakdowns', 'Desgloses'],
+    ['goals', 'KPIs y OKRs'],
     ['statistics', 'Analítica estadística'],
+    ['activity', 'Actividad'],
     ['runs', 'Ejecuciones'],
     ['operation', 'Operación'],
     ['settings', 'Configuración'],
@@ -103,7 +111,7 @@ function BiWorkspace({
     <div className="min-w-0 font-body">
       <DashboardHeader
         title="Inteligencia de negocio"
-        description={`${tenantName} · Indicadores, cargas y configuración. Fechas y cortes en UTC.`}
+        description={`${tenantName} · Resumen, métricas y seguimiento de objetivos. Fechas y cortes en UTC.`}
       >
         <Button variant="outline" onClick={refresh}>
           Actualizar vista
@@ -113,23 +121,30 @@ function BiWorkspace({
         aria-label="Vistas de inteligencia de negocio"
         className="flex flex-wrap gap-2 border-b pb-4"
       >
-        {views.map(([view, label]) => (
-          <Link
-            key={view}
-            prefetch={false}
-            scroll={false}
-            href={biHref(new URLSearchParams(rawQuery), {
-              view,
-              run: null,
-              request: null,
-              page: '1',
-              requestPage: '1',
-            })}
-            aria-current={query?.view === view ? 'page' : undefined}
-            className={`inline-flex min-h-11 items-center px-4 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${query?.view === view ? 'bg-primary text-primary-foreground' : 'border hover:bg-muted'}`}
-          >
-            {label}
-          </Link>
+        {views.map(([view, label], index) => (
+          <span key={view} className="contents">
+            {index === 5 && (
+              <span className="w-full pt-3 text-xs font-semibold text-muted-foreground">
+                Administración de BI
+              </span>
+            )}
+            <Link
+              key={view}
+              prefetch={false}
+              scroll={false}
+              href={biHref(new URLSearchParams(rawQuery), {
+                view,
+                run: null,
+                request: null,
+                page: '1',
+                requestPage: '1',
+              })}
+              aria-current={query?.view === view ? 'page' : undefined}
+              className={`inline-flex min-h-11 items-center px-4 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${query?.view === view ? 'bg-primary text-primary-foreground' : 'border hover:bg-muted'}`}
+            >
+              {label}
+            </Link>
+          </span>
         ))}
       </nav>
       {parsed.error && (
@@ -245,14 +260,36 @@ function BiWorkspace({
             {query.view === 'statistics' && (
               <StatisticsView fetchApi={fetchApi} refreshKey={refreshKey} />
             )}
-            {query.view === 'summary' && (
-              <SummaryView
+            {(query.view === 'summary' || query.view === 'breakdowns') &&
+              (() => {
+                const scope = parseScope(new URLSearchParams(rawQuery));
+                return scope.success ? (
+                  <AnalyticalView
+                    fetchApi={fetchApi}
+                    range={query}
+                    scope={scope.data}
+                    view={query.view}
+                    refreshKey={refreshKey}
+                    onApply={(range, filters) =>
+                      navigate({ ...range, ...scopeChanges(filters) })
+                    }
+                  />
+                ) : (
+                  <p role="alert">
+                    Los filtros de BI no son válidos.{' '}
+                    <DetailLink href={biPath}>Restablecer filtros</DetailLink>
+                  </p>
+                );
+              })()}
+            {query.view === 'activity' && (
+              <ActivityView fetchApi={fetchApi} refreshKey={refreshKey} />
+            )}
+            {query.view === 'goals' && (
+              <GoalsView
                 fetchApi={fetchApi}
-                query={query}
                 refreshKey={refreshKey}
-                onRange={(range) =>
-                  navigate({ ...range, page: '1', requestPage: '1' })
-                }
+                isAdmin={isAdmin}
+                userId={userId}
               />
             )}
             {query.view === 'runs' &&
@@ -346,6 +383,7 @@ export default function BiScreen() {
       fetchApi={fetchApi}
       isAdmin={roles.includes('admin')}
       tenantName={session.user.tenantName}
+      userId={session.user.id}
     />
   );
 }

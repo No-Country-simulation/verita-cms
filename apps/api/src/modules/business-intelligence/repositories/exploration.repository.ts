@@ -1,11 +1,11 @@
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import type { BiFilterScope } from '../contracts/unified-bi.contract';
+import type { BiFilterScope,BiMeasurement } from '../contracts/unified-bi.contract';
 import { resolveAnalyticsQuery, pageQuerySchema } from '../contracts/unified-bi.contract';
 import type { DateRange } from '../dtos/dashboard-query.dto';
 import { measured, ratio, average, metricValues, compare, missing } from '../utils/measurement-engine';
 import { BiConnection } from './bi-connection';
-import { safeCount } from './dashboard.repository';
+import { safeCount,ctr } from '../utils/legacy-metrics';
 import { PeriodMeasurementsRepository } from './period-measurements.repository';
 import { snapshotPredicate, sourcePredicate, hasInventoryScope, previousPeriod } from './cohort-filter';
 
@@ -21,21 +21,24 @@ export class ExplorationRepository {
   constructor(private readonly connection: BiConnection) { this.periods=new PeriodMeasurementsRepository(connection); }
   private cohort(tenantId:string, runId:string, scope:BiFilterScope, tagsObserved:boolean) {
     return Prisma.sql`SELECT f.testimonial_id, f.rating, f.status_code, c.source_category_id,
-      coalesce(c.name,'Sin categoría') AS category_name FROM dw.fact_testimonial_snapshot f
+      coalesce(c.name,'Sin categoría') AS category_name,c.category_key::text AS legacy_category_key FROM dw.fact_testimonial_snapshot f
       JOIN dw.dim_category c ON c.tenant_id=f.tenant_id AND c.category_key=f.category_key
       WHERE ${snapshotPredicate(tenantId,runId,scope,tagsObserved)}`;
   }
   breakdowns(tenantId:string, query:unknown, now=new Date()) {
     const {from,to,timezone,...scope}=resolveAnalyticsQuery(query,now);
     const range:DateRange={from,to,timezone};
-    return this.connection.read(async tx=>{
-      const period=await this.periods.period(tx,tenantId,range,scope);
+    return this.connection.read(tx=>this.breakdownsIn(tx,tenantId,range,scope));
+  }
+  private async breakdownsIn(tx:Prisma.TransactionClient,tenantId:string,range:DateRange,scope:BiFilterScope,existing?:Awaited<ReturnType<PeriodMeasurementsRepository['period']>>,legacy=false) {
+      const {from,to}=range;
+      const period=existing??await this.periods.period(tx,tenantId,range,scope);
       const canCohort=period.closingCut!==null && !(scope.tagId.length&&!period.tagsObserved);
       const empty=Prisma.sql`SELECT NULL::uuid AS testimonial_id, NULL::int AS rating, NULL::text AS status_code,
-        NULL::uuid AS source_category_id, NULL::text AS category_name WHERE false`;
+        NULL::uuid AS source_category_id, NULL::text AS category_name,NULL::text AS legacy_category_key WHERE false`;
       const cohort=canCohort ? this.cohort(tenantId,period.closingCut!.id,scope,period.tagsObserved) : empty;
       const eventsAllowed=period.metrics.views.status==='available';
-      const events=Prisma.sql`SELECT e.testimonial_id, s.code AS source,
+      const events=legacy?Prisma.sql`SELECT NULL::uuid AS testimonial_id,NULL::text AS source,0::bigint AS views,0::bigint AS clicks,0::bigint AS plays WHERE false`:Prisma.sql`SELECT e.testimonial_id, s.code AS source,
         coalesce(sum(e.event_count) FILTER(WHERE k.code='view'),0) AS views,
         coalesce(sum(e.event_count) FILTER(WHERE k.code='click'),0) AS clicks,
         coalesce(sum(e.event_count) FILTER(WHERE k.code='play'),0) AS plays
@@ -45,21 +48,21 @@ export class ExplorationRepository {
           AND ${eventsAllowed} AND ${sourcePredicate(scope)}
           AND ${hasInventoryScope(scope)?Prisma.sql`EXISTS(SELECT 1 FROM cohort f WHERE f.testimonial_id=e.testimonial_id)`:Prisma.sql`TRUE`}
         GROUP BY e.testimonial_id,s.code`;
-      const tags=period.tagsObserved ? Prisma.sql`UNION ALL SELECT 'tag', b.tag_id::text, t.name, f.* FROM cohort f
+      const tags=!legacy&&period.tagsObserved ? Prisma.sql`UNION ALL SELECT 'tag', b.tag_id::text, t.name, f.* FROM cohort f
         JOIN dw.bridge_testimonial_tag_snapshot b ON b.tenant_id=${tenantId}::uuid AND b.run_id=${period.closingCut!.id}::uuid AND b.testimonial_id=f.testimonial_id
         JOIN dw.dim_tag t ON t.tenant_id=b.tenant_id AND t.tag_id=b.tag_id` : Prisma.empty;
       const rows=await tx.$queryRaw<GroupRow[]>(Prisma.sql`WITH cohort AS (${cohort}), events AS (${events}),
         totals AS (SELECT testimonial_id,sum(views) AS views,sum(clicks) AS clicks,sum(plays) AS plays FROM events GROUP BY testimonial_id),
         memberships AS (
-          SELECT 'category' AS kind,coalesce(source_category_id::text,'none') AS id,category_name AS name,f.* FROM cohort f
-          UNION ALL SELECT 'state',status_code,status_code,f.* FROM cohort f
-          UNION ALL SELECT 'rating',rating::text,rating::text,f.* FROM cohort f ${tags}),
+          SELECT 'category' AS kind,${legacy?Prisma.sql`legacy_category_key`:Prisma.sql`coalesce(source_category_id::text,'none')`} AS id,category_name AS name,f.* FROM cohort f
+          ${legacy?Prisma.empty:Prisma.sql`UNION ALL SELECT 'state',status_code,status_code,f.* FROM cohort f
+          UNION ALL SELECT 'rating',rating::text,rating::text,f.* FROM cohort f`} ${tags}),
         grouped AS (SELECT kind,id,name,count(*) AS n,sum(rating) AS rating_sum,
           coalesce(sum(e.views),0) AS views,coalesce(sum(e.clicks),0) AS clicks,coalesce(sum(e.plays),0) AS plays
           FROM memberships m LEFT JOIN totals e USING(testimonial_id) GROUP BY kind,id,name),
-        ranked AS (SELECT *,count(*) OVER(PARTITION BY kind) AS groups,row_number() OVER(PARTITION BY kind ORDER BY n DESC,id) AS pos FROM grouped)
+        ranked AS (SELECT *,count(*) OVER(PARTITION BY kind) AS groups,row_number() OVER(PARTITION BY kind ORDER BY n DESC,${legacy?Prisma.sql`id::bigint`:Prisma.sql`id`}) AS pos FROM grouped)
         SELECT kind,id,name,n::text AS count,rating_sum::text AS "ratingSum",views::text,clicks::text,plays::text,groups::text
-        FROM ranked WHERE pos<=50 ORDER BY kind,pos`);
+        FROM ranked WHERE ${legacy?Prisma.sql`TRUE`:Prisma.sql`pos<=50`} ORDER BY kind,pos`);
       const groups=new Map<string,GroupRow[]>();
       for(const row of rows) groups.set(row.kind,[...(groups.get(row.kind)??[]),row]);
       const list=(kind:string)=>{
@@ -70,9 +73,9 @@ export class ExplorationRepository {
           plays:eventsAllowed?measured(row.plays):period.metrics.plays,ctr:eventsAllowed?ratio(row.clicks,row.views):period.metrics.ctr})),
           totalGroups:selected[0]?.groups??'0',truncated:BigInt(selected[0]?.groups??'0')>BigInt(selected.length)};
       };
-      const sources=await tx.$queryRaw<Array<{code:string;views:string;clicks:string;plays:string}>>(Prisma.sql`WITH cohort AS (${cohort}),events AS (${events})
+      const sources=legacy?[]:await tx.$queryRaw<Array<{code:string;views:string;clicks:string;plays:string}>>(Prisma.sql`WITH cohort AS (${cohort}),events AS (${events})
         SELECT source AS code,sum(views)::text AS views,sum(clicks)::text AS clicks,sum(plays)::text AS plays FROM events GROUP BY source ORDER BY source`);
-      const ranking=await tx.$queryRaw<Array<{testimonialId:string;views:string;clicks:string;plays:string;groups:string}>>(Prisma.sql`WITH cohort AS (${cohort}),events AS (${events}),
+      const ranking=legacy?[]:await tx.$queryRaw<Array<{testimonialId:string;views:string;clicks:string;plays:string;groups:string}>>(Prisma.sql`WITH cohort AS (${cohort}),events AS (${events}),
         grouped AS(SELECT testimonial_id,sum(views) AS views,sum(clicks) AS clicks,sum(plays) AS plays FROM events GROUP BY testimonial_id)
         SELECT testimonial_id::text AS "testimonialId",views::text,clicks::text,plays::text,count(*) OVER()::text AS groups
         FROM grouped ORDER BY views DESC,testimonial_id LIMIT 20`);
@@ -80,13 +83,12 @@ export class ExplorationRepository {
         tagsAvailability:period.tagsObserved?'available':'TAGS_NOT_OBSERVED',
         sources:sources.map(row=>({code:row.code,views:measured(row.views),clicks:measured(row.clicks),plays:measured(row.plays),ctr:ratio(row.clicks,row.views)})),
         ranking:{items:ranking.map(row=>({testimonialId:row.testimonialId,views:measured(row.views),clicks:measured(row.clicks),plays:measured(row.plays),ctr:ratio(row.clicks,row.views)})),totalGroups:ranking[0]?.groups??'0',truncated:BigInt(ranking[0]?.groups??'0')>BigInt(ranking.length)}};
-    });
   }
   daily(tenantId:string,query:unknown,now=new Date()){return this.connection.read(tx=>this.dailyIn(tx,tenantId,query,now));}
-  private async dailyIn(tx:Prisma.TransactionClient,tenantId:string,query:unknown,now:Date){
+  private async dailyIn(tx:Prisma.TransactionClient,tenantId:string,query:unknown,now:Date,existing?:Awaited<ReturnType<PeriodMeasurementsRepository['period']>>,legacy=false){
     const {from,to,timezone,...scope}=resolveAnalyticsQuery(query,now);
-      const period=await this.periods.period(tx,tenantId,{from,to,timezone},scope);
-      const [cap]=await tx.$queryRaw<Array<{taxonomy:boolean}>>`SELECT to_regclass('dw.fact_tag_snapshot') IS NOT NULL AS taxonomy`;
+      const period=existing??await this.periods.period(tx,tenantId,{from,to,timezone},scope);
+      const [cap]=legacy?[{taxonomy:false}]:await tx.$queryRaw<Array<{taxonomy:boolean}>>`SELECT to_regclass('dw.fact_tag_snapshot') IS NOT NULL AS taxonomy`;
       const tagged=cap?.taxonomy?Prisma.sql`EXISTS(SELECT 1 FROM dw.bridge_testimonial_tag_snapshot b WHERE b.tenant_id=f.tenant_id AND b.run_id=f.run_id AND b.testimonial_id=f.testimonial_id)`:Prisma.sql`false`;
       const observed=cap?.taxonomy?Prisma.sql`EXISTS(SELECT 1 FROM dw.fact_tag_snapshot m WHERE m.tenant_id=${tenantId}::uuid AND m.run_id=h.run_id)`:Prisma.sql`false`;
       const predicate=snapshotPredicate(tenantId,Prisma.sql`h.run_id`,scope,true);
@@ -128,7 +130,7 @@ export class ExplorationRepository {
       }
       return {period,range:{from,to,timezone},filters:scope,items:rows.map(row=>{
         const tagsMissing=scope.tagId.length>0&&!row.tagsObserved;
-        const covered=period.coverageStartedAt!==null&&row.date>=period.coverageStartedAt;
+        const covered=legacy||(period.coverageStartedAt!==null&&row.date>=period.coverageStartedAt);
         return {date:row.date,sourceSnapshotAt:row.at?.toISOString()??null,metrics:metricValues({
           inventory:row.at&&!tagsMissing?{...row,tagged:row.tagsObserved?row.tagged:null}:null,
           inventoryReason:tagsMissing?'TAGS_NOT_OBSERVED':'NO_CUT',
@@ -138,6 +140,33 @@ export class ExplorationRepository {
           creationsReason:period.metrics.observed_creations.status==='unavailable'?period.metrics.observed_creations.reason:'CREATIONS_NOT_OBSERVED',
         })};
       })};
+  }
+  /** Explicit adapter mode: latest global inventory and legacy zero-filled event coverage. */
+  legacyDashboard(tenantId:string,range:DateRange,now=new Date()) {
+    return this.connection.read(async tx=>{
+      const {from:_from,to:_to,timezone:_timezone,...scope}=resolveAnalyticsQuery({from:range.from,to:range.to},now);
+      const period=await this.periods.period(tx,tenantId,range,scope,'latest_legacy');
+      const groups=await this.breakdownsIn(tx,tenantId,range,scope,period,true);
+      const series=await this.dailyIn(tx,tenantId,{from:range.from,to:range.to},now,period,true);
+      const count=(value:BiMeasurement)=>value.status==='available'?value.value:'0';
+      const number=(value:BiMeasurement)=>value.status==='available'?new Prisma.Decimal(value.value).toNumber():null;
+      const percentage=(values:{views:BiMeasurement;clicks:BiMeasurement})=>ctr(BigInt(count(values.views)),BigInt(count(values.clicks)));
+      const age=period.closingCut?Math.max(0,Math.floor(((period.observedAt??now).getTime()-period.closingCut.at.getTime())/1000)):null;
+      const metrics=period.metrics;
+      type LegacyStatus='approved'|'draft'|'pending'|'published'|'rejected';
+      const states:LegacyStatus[]=['approved','draft','pending','published','rejected'];
+      const statuses:Array<{code:string;count:number}>=[];
+      for(const code of states){const n=BigInt(count(metrics[`inventory_${code}`]));if(n>0n)statuses.push({code,count:safeCount(n)});}
+      return {range,summary:{totalTestimonials:safeCount(BigInt(count(metrics.inventory_total))),averageRating:number(metrics.average_rating),
+        statuses,
+        views:count(metrics.views),clicks:count(metrics.clicks),plays:count(metrics.plays),ctr:percentage(metrics)},
+        testimonialSeries:series.items.map(row=>({date:row.date,snapshotAt:row.sourceSnapshotAt,total:row.metrics.inventory_total.status==='available'?safeCount(BigInt(row.metrics.inventory_total.value)):null,averageRating:number(row.metrics.average_rating)})),
+        engagementSeries:series.items.map(row=>({date:row.date,views:count(row.metrics.views),clicks:count(row.metrics.clicks),plays:count(row.metrics.plays),ctr:percentage(row.metrics)})),
+        categories:groups.categories.items.map(row=>({categoryKey:row.id,name:row.name,count:safeCount(BigInt(count(row.count))),averageRating:number(row.averageRating)})),
+        freshness:{status:age===null?'not_loaded' as const:age>7200?'stale' as const:'fresh' as const,
+          sourceSnapshotAt:period.closingCut?.at.toISOString()??null,lastPublishedAt:period.closingCut?.published.toISOString()??null,
+          historyStartedAt:period.snapshotHistoryStartedAt?.toISOString()??null,engagementHistoryStartedAt:period.engagementHistoryStartedAt,dataAgeSeconds:age}};
+    });
   }
   overview(tenantId:string,query:unknown,now=new Date()) {
     return this.connection.read(async tx=>{

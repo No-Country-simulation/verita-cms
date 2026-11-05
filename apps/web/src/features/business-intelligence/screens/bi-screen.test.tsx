@@ -1,3 +1,4 @@
+import { overviewFixture, measured, unknown } from '../unified-fixtures';
 import { statisticsFixture } from '../statistics-fixtures';
 import {
   act,
@@ -52,6 +53,14 @@ function envelope(value: unknown) {
 }
 function mockNetwork(path: string, init?: RequestInit) {
   const route = path.split('?')[0];
+  if (route === '/bi/overview')
+    return Promise.resolve(envelope(overviewFixture()));
+  if (route === '/bi/filter-options')
+    return Promise.resolve({
+      success: true,
+      data: [],
+      meta: { page: 1, limit: 20, total: 0, availability: 'available' },
+    });
   if (route === '/bi/dashboard') return Promise.resolve(envelope(data));
   if (route === '/bi/status') return Promise.resolve(envelope(statusFixture));
   if (route === '/bi/settings')
@@ -96,6 +105,14 @@ function mockNetwork(path: string, init?: RequestInit) {
 describe('BI interfaces with validated contracts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     state.url = 'view=summary&from=2024-02-29&to=2024-03-01';
     state.loggedIn = true;
     state.user = {
@@ -135,7 +152,7 @@ describe('BI interfaces with validated contracts', () => {
   it('opens statistics for editors, refreshes only on demand and removes summary filters from its link', async () => {
     state.user.roles = ['editor'];
     const view = render(<BiScreen />);
-    await screen.findByText('Category A');
+    await screen.findByRole('heading', { name: 'Inventario total' });
     expect(
       screen.getByRole('link', { name: 'Analítica estadística' }),
     ).toHaveAttribute('href', '/admin/business-intelligence?view=statistics');
@@ -149,83 +166,53 @@ describe('BI interfaces with validated contracts', () => {
     await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
     expect(state.fetch.mock.calls[0][0]).toBe('/bi/statistics');
   });
-  it('presents freshness, exact decimals, null CTR, missing cuts and four CSV exports', async () => {
+  it('presents exact metrics, provenance, gaps and equivalent CSV actions', async () => {
     render(<BiScreen />);
-    expect(await screen.findByText(/Datos atrasados/)).toBeInTheDocument();
-    expect(screen.getAllByText('9.007.199.254.740.993')).toHaveLength(2);
-    expect(screen.getByText('Sin corte')).toBeInTheDocument();
-    expect(screen.getByText('Category A')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /CSV$/ })).toHaveLength(4);
     expect(
-      screen.getByRole('navigation', {
-        name: 'Vistas de inteligencia de negocio',
-      }),
+      await screen.findByText(/Datos atrasados respecto al cierre/),
     ).toBeInTheDocument();
+    expect(screen.getAllByText('9.007.199.254.740.993').length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText('Sin corte')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /CSV$/ })).toHaveLength(2);
+    expect(
+      screen.queryByRole('link', { name: 'Analítica' }),
+    ).not.toBeInTheDocument();
   });
-  it('refreshes reads without creating a load', async () => {
-    const user = userEvent.setup();
+  it('refreshes summary on demand without status polling or writes', async () => {
     render(<BiScreen />);
-    await screen.findByText('Category A');
-    await user.click(screen.getByRole('button', { name: 'Actualizar vista' }));
+    await screen.findByRole('heading', { name: 'Inventario total' });
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Actualizar vista' }));
     await waitFor(() =>
       expect(
         state.fetch.mock.calls.filter(([path]) =>
-          path.startsWith('/bi/dashboard'),
+          path.startsWith('/bi/overview'),
         ),
       ).toHaveLength(2),
     );
-    expect(state.fetch.mock.calls.every(([, init]) => !init?.method)).toBe(
-      true,
-    );
+    expect(
+      state.fetch.mock.calls.every(
+        ([path, init]) => path !== '/bi/status' && !init?.method,
+      ),
+    ).toBe(true);
   });
-  it('keeps the summary available when operational controls are disabled', async () => {
+  it('distinguishes absent cuts from empty observed inventory', async () => {
+    const missing = overviewFixture();
+    missing.provenance.closingCut = null;
+    missing.metrics.inventory_total = unknown('NO_CUT');
     state.fetch.mockImplementation((path: string) =>
-      path === '/bi/status'
-        ? Promise.reject(
-            new ApiError('disabled', 'BI_OPERATIONS_DISABLED', 503),
-          )
-        : mockNetwork(path),
-    );
-    render(<BiScreen />);
-    expect(await screen.findByText('Category A')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('controles');
-  });
-  it('shows first-load state without claiming an empty snapshot succeeded', async () => {
-    state.fetch.mockImplementation((path: string) =>
-      path.startsWith('/bi/dashboard')
-        ? Promise.resolve(
-            envelope({
-              ...data,
-              freshness: { ...data.freshness, status: 'not_loaded' },
-            }),
-          )
+      path.startsWith('/bi/overview')
+        ? Promise.resolve(envelope(missing))
         : mockNetwork(path),
     );
     render(<BiScreen />);
     expect(
-      await screen.findByText(/Esperando la primera carga/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Testimonios del último corte').parentElement,
-    ).toHaveTextContent('Sin corte');
-  });
-  it('shows explicit pause and suppresses the delay banner', async () => {
-    state.fetch.mockImplementation((path: string) =>
-      path.startsWith('/bi/dashboard')
-        ? Promise.resolve(
-            envelope({
-              ...data,
-              freshness: { ...data.freshness, schedulePaused: true },
-            }),
-          )
-        : mockNetwork(path),
-    );
-    render(<BiScreen />);
-    await screen.findByText('Category A');
-    expect(
-      screen.getByText(/Programación pausada. Las cargas manuales/),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/Datos atrasados/)).not.toBeInTheDocument();
+      (await screen.findAllByText('No disponible · Sin corte disponible'))
+        .length,
+    ).toBeGreaterThan(0);
   });
   it.each([
     ['BI_DISABLED', 503, 'todavía no está habilitada'],
@@ -233,18 +220,20 @@ describe('BI interfaces with validated contracts', () => {
     ['BI_UNAVAILABLE', 503, 'captura y moderación siguen disponibles'],
   ])('handles %s safely', async (code, status, message) => {
     state.fetch.mockImplementation((path: string) =>
-      path.startsWith('/bi/dashboard')
+      path.startsWith('/bi/overview')
         ? Promise.reject(new ApiError('raw secret driver text', code, status))
         : mockNetwork(path),
     );
     render(<BiScreen />);
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(screen.queryByText(/raw secret/)).not.toBeInTheDocument();
-    expect(screen.queryByText('Category A')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('raw secret driver text'),
+    ).not.toBeInTheDocument();
   });
   it('validates range and preserves filters in the URL without a tenant parameter', async () => {
     render(<BiScreen />);
-    await screen.findByText('Category A');
+    fireEvent.click(screen.getByText(/Filtros ·/));
+    await screen.findByRole('heading', { name: 'Inventario total' });
     fireEvent.change(screen.getByLabelText('Desde (UTC)'), {
       target: { value: '2000-01-01' },
     });
@@ -267,58 +256,46 @@ describe('BI interfaces with validated contracts', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('filtros');
     expect(state.fetch).not.toHaveBeenCalled();
   });
-  it('clears old tenant data and ignores a delayed response after identity change', async () => {
+  it('ignores a delayed summary after changing identity', async () => {
     let complete: (value: unknown) => void = () => undefined;
-    state.fetch
-      .mockImplementationOnce(() => Promise.resolve(envelope(statusFixture)))
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            complete = resolve;
-          }),
-      );
-    const view = render(<BiScreen />);
-    state.user = {
-      ...state.user,
-      id: 'account-b',
-      tenantId: 'tenant-b',
-      tenantName: 'Empresa B',
-    };
     state.fetch.mockImplementation((path: string) =>
-      path.startsWith('/bi/dashboard')
-        ? Promise.resolve(
-            envelope({
-              ...data,
-              categories: [
-                {
-                  categoryKey: '2',
-                  name: 'Category B',
-                  count: 1,
-                  averageRating: 3,
-                },
-              ],
-            }),
-          )
+      path.startsWith('/bi/overview')
+        ? new Promise((resolve) => {
+            complete = resolve;
+          })
+        : mockNetwork(path),
+    );
+    const view = render(<BiScreen />);
+    state.user = { ...state.user, id: 'account-b', tenantId: 'tenant-b' };
+    const newer = overviewFixture();
+    newer.metrics.inventory_total = measured('987654321');
+    state.fetch.mockImplementation((path: string) =>
+      path.startsWith('/bi/overview')
+        ? Promise.resolve(envelope(newer))
         : mockNetwork(path),
     );
     view.rerender(<BiScreen />);
-    expect(await screen.findByText('Category B')).toBeInTheDocument();
-    await act(async () => complete(envelope(data)));
-    expect(screen.queryByText('Category A')).not.toBeInTheDocument();
+    expect((await screen.findAllByText('987.654.321')).length).toBeGreaterThan(
+      0,
+    );
+    await act(async () => complete(envelope(overviewFixture())));
+    expect(screen.getAllByText('987.654.321').length).toBeGreaterThan(0);
   });
   it('clears data at logout', async () => {
     const view = render(<BiScreen />);
-    await screen.findByText('Category A');
+    await screen.findByRole('heading', { name: 'Inventario total' });
     state.loggedIn = false;
     view.rerender(<BiScreen />);
-    expect(screen.queryByText('Category A')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Inventario total' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Iniciá sesión');
   });
   it('allows editors to read/export but hides administrative navigation and controls', async () => {
     state.user.roles = ['editor'];
     const view = render(<BiScreen />);
-    await screen.findByText('Category A');
-    expect(screen.getAllByRole('button', { name: /CSV$/ })).toHaveLength(4);
+    await screen.findByRole('heading', { name: 'Inventario total' });
+    expect(screen.getAllByRole('button', { name: /CSV$/ })).toHaveLength(2);
     expect(
       screen.queryByRole('link', { name: 'Auditoría' }),
     ).not.toBeInTheDocument();
@@ -557,7 +534,7 @@ describe('BI interfaces with validated contracts', () => {
   it('provides keyboard focus and labels for the range and navigation', async () => {
     const user = userEvent.setup();
     render(<BiScreen />);
-    await screen.findByText('Category A');
+    await screen.findByRole('heading', { name: 'Inventario total' });
     await user.tab();
     expect(
       screen.getByRole('button', { name: 'Actualizar vista' }),

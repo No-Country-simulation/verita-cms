@@ -32,7 +32,7 @@ describe('unified BI HTTP guards and wire contracts (domain stores simulated)',(
   let app:INestApplication;let adminToken:string;let editorToken:string;let otherToken:string;
   const secret='synthetic-bi-governance-http-secret-key';
   const goals={createObjective:jest.fn(async()=>({id:owner,state:'draft',version:0})),createKpi:jest.fn(async()=>({id:owner,state:'draft',version:0})),progressHistory:jest.fn()};
-  const evaluations={read:jest.fn(async()=>({items:[],meta:{total:0,page:1,limit:20}})),detail:jest.fn(),capture:jest.fn()};
+  const evaluations={assignees:jest.fn(async()=>({items:[{id:owner,email:'synthetic@example.test'}],meta:{page:1,limit:20,total:1}})),read:jest.fn(async()=>({items:[],meta:{total:0,page:1,limit:20}})),detail:jest.fn(),capture:jest.fn()};
   const analytical={overview:jest.fn(),breakdowns:jest.fn(),filterOptions:jest.fn()};
   const activity={read:jest.fn(async()=>({items:[],meta:{total:0,page:1,limit:20,source:'operational'}}))};
   const quota={assertWithinLimit:jest.fn(async()=>undefined)};
@@ -52,6 +52,13 @@ describe('unified BI HTTP guards and wire contracts (domain stores simulated)',(
   });
   beforeEach(()=>jest.clearAllMocks());afterAll(async()=>app?.close());
   const definition={title:'Synthetic objective',ownerId:owner,from:'2026-11-01',to:'2026-11-30'};
+  it('restricts assignee selection to admins and scopes it to the current actor',async()=>{
+    await request(app.getHttpServer()).get('/api/v1/bi/assignees').auth(editorToken,{type:'bearer'}).expect(403);
+    await request(app.getHttpServer()).get('/api/v1/bi/assignees?tenantId=forged').auth(adminToken,{type:'bearer'}).expect(400);
+    const response=await request(app.getHttpServer()).get('/api/v1/bi/assignees?page=1').auth(otherToken,{type:'bearer'}).expect(200);
+    expect(evaluations.assignees).toHaveBeenCalledWith(expect.objectContaining({tenantId:other}),{page:1});
+    expect(response.headers['cache-control']).toBe('private, no-store');
+  });
   it('requires JWT, returns private errors, and permits editor reads',async()=>{
     const denied=await request(app.getHttpServer()).get('/api/v1/bi/kpis').expect(401);expect(denied.headers['cache-control']).toBe('private, no-store');
     const result=await request(app.getHttpServer()).get('/api/v1/bi/objectives').auth(editorToken,{type:'bearer'}).expect(200);

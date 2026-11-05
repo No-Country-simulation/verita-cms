@@ -16,9 +16,9 @@ export function measured(input: Prisma.Decimal.Value): BiMeasurement {
 export function average(sum: Prisma.Decimal.Value, count: Prisma.Decimal.Value): BiMeasurement {
   return new Decimal(count).isZero() ? missing('ZERO_DENOMINATOR') : measured(new Decimal(sum).div(count));
 }
-export function ratio(numerator: Prisma.Decimal.Value, denominator: Prisma.Decimal.Value): BiMeasurement {
+export function ratio(numerator: Prisma.Decimal.Value, denominator: Prisma.Decimal.Value, decimalPlaces=12): BiMeasurement {
   const divisor = new Decimal(denominator);
-  return divisor.isZero() ? missing('ZERO_DENOMINATOR') : measured(new Decimal(numerator).div(divisor).times(100));
+  return divisor.isZero() ? missing('ZERO_DENOMINATOR') : measured(new Decimal(numerator).div(divisor).times(100).toDecimalPlaces(decimalPlaces));
 }
 export function compare(current: BiMeasurement, previous: BiMeasurement) {
   if (current.status === 'unavailable') return { absolute: current, relativePercent: current };

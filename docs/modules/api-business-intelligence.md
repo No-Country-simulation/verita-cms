@@ -1,6 +1,6 @@
 # Contrato: Business Intelligence
 
-**Evolución BI unificado (2026-11-01):** fases 1–2 aprobadas; fase 3 implementa lecturas analíticas y gestión persistente de KPIs/OKRs/avances, con evaluación compartida, CAS, auditoría e idempotencia. [Contrato de API](api-bi-unified.md) y [plan/evidencia](../plan/2026-10-31_feat-bi-unificado.md). Migración aditiva preparada y probada sólo en PostgreSQL local descartable; sin aplicación persistente. Interfaz y retirada de Analítica pendientes de fase 4; contratos anteriores conservados.
+**Evolución BI unificado (2026-11-01):** fases 1–2 aprobadas; fase 3 implementa lecturas analíticas y gestión persistente de KPIs/OKRs/avances, con evaluación compartida, CAS, auditoría e idempotencia. [Contrato de API](api-bi-unified.md) y [plan/evidencia](../plan/2026-10-31_feat-bi-unificado.md). Migración aditiva preparada y probada sólo en PostgreSQL local descartable; sin aplicación persistente. Fase4 integra la interfaz y retira la pantalla independiente de Analítica; los endpoints anteriores son adaptadores con semántica conservada. Aceptación integral de la ampliación pendiente de fase5.
 
 **Fecha:** 2026-10-09. **Estado:** warehouse/ETL/scoring, endpoint, panel, métricas y tiempo dimensional implementados; integración y operación verificadas localmente. Despliegue persistente no verificado.
 

@@ -1,3 +1,4 @@
+import {DashboardRepository} from '../src/modules/business-intelligence/repositories/dashboard.repository';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {mkdtemp,readFile,rm} from 'node:fs/promises';
@@ -120,6 +121,27 @@ run('unified BI on an owned disposable PostgreSQL 18 cluster',()=>{
     try {expect((await periods.read(a,query)).current.metrics.views).toMatchObject({value:'9007199254740993'});}
     finally {await admin.$executeRaw`UPDATE dw.fact_engagement_daily SET event_count=2 WHERE tenant_id=${a}::uuid
       AND event_type_key=(SELECT event_type_key FROM dw.dim_event_type WHERE code='view')`;}
+  });
+  it('adapts the old dashboard with latest global inventory, numeric category keys and zero-filled historical events',async()=>{
+    const dashboard=new DashboardRepository(connection);
+    const data=await dashboard.dashboard(a,{from:'2026-09-30',to:'2026-10-01',timezone:'UTC'});
+    expect(data.summary).toMatchObject({totalTestimonials:2,views:'2',clicks:'3',ctr:150});
+    expect(data.freshness.sourceSnapshotAt).toBe('2026-10-03T23:00:00.000Z');
+    expect(data.freshness.engagementHistoryStartedAt).toBe('2026-10-01');
+    expect(data.categories.find(row=>row.name==='Synthetic category')).toMatchObject({count:1,averageRating:4});
+    expect(data.categories.every(row=>/^[0-9]+$/.test(row.categoryKey))).toBe(true);
+    expect(data.testimonialSeries.map(row=>row.total)).toEqual([null,2]);
+    expect(data.engagementSeries[0]).toMatchObject({views:'0',clicks:'0',ctr:null});
+    expect((await periods.read(a,{from:'2026-09-30',to:'2026-10-01'})).current.metrics.views).toMatchObject({reason:'OUTSIDE_COVERAGE'});
+    expect((await periods.read(a,{from:'2026-10-01',to:'2026-10-01',categoryId:cat})).current.metrics.average_rating).toMatchObject({value:'5'});
+    expect((await dashboard.dashboard(randomUUID(),data.range)).summary).toMatchObject({totalTestimonials:0,views:'0',ctr:null});
+  });
+  it('keeps the compatibility dashboard usable without optional taxonomy/statistics privileges',async()=>{
+    await admin.$executeRawUnsafe(`REVOKE SELECT ON dw.fact_tag_snapshot,dw.bridge_testimonial_tag_snapshot,dw.dim_tag,dw.fact_testimonial_creation,dw.statistics_history_state FROM ${reader}`);
+    try{
+      await expect(read.$queryRaw`SELECT * FROM dw.fact_tag_snapshot`).rejects.toMatchObject({meta:{code:'42501'}});
+      expect((await new DashboardRepository(connection).dashboard(a,{...query,timezone:'UTC'})).summary.totalTestimonials).toBe(2);
+    }finally{await admin.$executeRawUnsafe(`GRANT SELECT ON ALL TABLES IN SCHEMA dw TO ${reader}`);}
   });
   it('measures bounded 365-day exploration with observed sparse history',async()=>{
     const largeRange={from:'2025-11-01',to:'2026-10-31'};

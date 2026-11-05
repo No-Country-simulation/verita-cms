@@ -1,5 +1,5 @@
-import AnalyticsScreen from '@/features/analytics/screens/analytics-screen';
+import { redirect } from 'next/navigation';
 
 export default function Page() {
-  return <AnalyticsScreen />;
+  redirect('/admin/business-intelligence?view=activity');
 }

@@ -48,11 +48,11 @@ export class PeriodMeasurementsRepository {
       return results;
     });
   }
-  async period(tx: Prisma.TransactionClient, tenantId: string, range: DateRange, scope: BiFilterScope) {
-    const [header] = await tx.$queryRaw<Header[]>`SELECT run_id AS id, snapshot_at AS at, published_at AS published
+  async period(tx: Prisma.TransactionClient, tenantId: string, range: DateRange, scope: BiFilterScope, mode:'closing'|'latest_legacy'='closing') {
+    const [header] = await tx.$queryRaw<Header[]>(Prisma.sql`SELECT run_id AS id, snapshot_at AS at, published_at AS published
       FROM dw.fact_tenant_snapshot WHERE tenant_id=${tenantId}::uuid
-      AND snapshot_at < ((${range.to}::date + 1)::timestamp AT TIME ZONE 'UTC') ORDER BY snapshot_at DESC, run_id LIMIT 1`;
-    const [availability] = await tx.$queryRaw<Array<{taxonomy:boolean; creations:boolean}>>`SELECT
+      AND ${mode==='closing'?Prisma.sql`snapshot_at < ((${range.to}::date + 1)::timestamp AT TIME ZONE 'UTC')`:Prisma.sql`TRUE`} ORDER BY snapshot_at DESC, run_id LIMIT 1`);
+    const [availability] = mode==='latest_legacy'?[{taxonomy:false,creations:false}]:await tx.$queryRaw<Array<{taxonomy:boolean; creations:boolean}>>`SELECT
       to_regclass('dw.fact_tag_snapshot') IS NOT NULL AND to_regclass('dw.bridge_testimonial_tag_snapshot') IS NOT NULL AS taxonomy,
       to_regclass('dw.fact_testimonial_creation') IS NOT NULL AND to_regclass('dw.statistics_history_state') IS NOT NULL AS creations`;
     let tagsObserved = false;
@@ -62,12 +62,14 @@ export class PeriodMeasurementsRepository {
     }
     if(header)await assertScopeIds(tx,tenantId,scope,tagsObserved);
     const creationHistory=availability?.creations?Prisma.sql`(SELECT min(first_observed_at) FROM dw.fact_testimonial_creation WHERE tenant_id=${tenantId}::uuid)`:Prisma.sql`NULL::timestamptz`;
-    const [history] = await tx.$queryRaw<Array<{started:string|null; observedAt:Date; reconciliation:{id:string;at:string;published:string}|null; creationStarted:Date|null}>>(Prisma.sql`SELECT
+    const [history] = await tx.$queryRaw<Array<{started:string|null; observedAt:Date; reconciliation:{id:string;at:string;published:string}|null; creationStarted:Date|null; snapshotStarted:Date|null; eventStarted:string|null}>>(Prisma.sql`SELECT
       (SELECT least(min(snapshot_at)::date, (SELECT min(date_key) FROM dw.fact_engagement_daily WHERE tenant_id=${tenantId}::uuid))::text
        FROM dw.fact_tenant_snapshot WHERE tenant_id=${tenantId}::uuid) AS started, statement_timestamp() AS "observedAt",
       (SELECT jsonb_build_object('id',run_id,'at',snapshot_at,'published',published_at) FROM dw.fact_tenant_snapshot
         WHERE tenant_id=${tenantId}::uuid ORDER BY snapshot_at DESC,run_id LIMIT 1) AS reconciliation,
-      ${creationHistory} AS "creationStarted"`);
+      ${creationHistory} AS "creationStarted",
+      (SELECT min(snapshot_at) FROM dw.fact_tenant_snapshot WHERE tenant_id=${tenantId}::uuid) AS "snapshotStarted",
+      (SELECT min(date_key)::text FROM dw.fact_engagement_daily WHERE tenant_id=${tenantId}::uuid) AS "eventStarted"`);
     const missingTags = scope.tagId.length > 0 && !tagsObserved;
     const canCohort = Boolean(header) && !missingTags;
     const cohort = canCohort ? Prisma.sql`SELECT f.testimonial_id, f.status_code, f.rating, c.source_category_id
@@ -85,7 +87,7 @@ export class PeriodMeasurementsRepository {
         ${tagged} AS tagged FROM cohort`);
       inventory = row ?? null;
     }
-    const covered = Boolean(history?.started && range.from >= history.started);
+    const covered = mode==='latest_legacy'||Boolean(history?.started && range.from >= history.started);
     const cohortRequired = hasInventoryScope(scope);
     let engagement: MetricInputs['engagement'] = null;
     if (covered && (!cohortRequired || canCohort)) {
@@ -100,7 +102,7 @@ export class PeriodMeasurementsRepository {
       engagement = events ?? null;
     }
     let creations: string|null = null;
-    if (availability?.creations && covered && (!cohortRequired || canCohort)) {
+    if (mode!=='latest_legacy' && availability?.creations && covered && (!cohortRequired || canCohort)) {
       const [value] = await tx.$queryRaw<Array<{count:string; initialized:boolean}>>(Prisma.sql`WITH cohort AS (${cohort}) SELECT
         (SELECT count(*)::text FROM dw.fact_testimonial_creation n WHERE n.tenant_id=${tenantId}::uuid
           AND n.created_at >= (${range.from}::date::timestamp AT TIME ZONE 'UTC')
@@ -114,6 +116,6 @@ export class PeriodMeasurementsRepository {
     const metrics = metricValues({inventory,engagement,creations,inventoryReason:missingTags?'TAGS_NOT_OBSERVED':'NO_CUT',
       engagementReason:missingTags?'TAGS_NOT_OBSERVED':cohortRequired&&!header?'NO_CUT':'OUTSIDE_COVERAGE',
       creationsReason:missingTags?'TAGS_NOT_OBSERVED':!covered?'OUTSIDE_COVERAGE':'CREATIONS_NOT_OBSERVED'});
-    return {metrics, closingCut:header??null, tagsObserved, observedAt:history?.observedAt??null, coverageStartedAt:history?.started??null, reconciliation:history?.reconciliation??null, creationHistoryStartedAt:history?.creationStarted??null};
+    return {metrics, closingCut:header??null, tagsObserved, observedAt:history?.observedAt??null, coverageStartedAt:history?.started??null, reconciliation:history?.reconciliation??null, creationHistoryStartedAt:history?.creationStarted??null, snapshotHistoryStartedAt:history?.snapshotStarted??null, engagementHistoryStartedAt:history?.eventStarted??null};
   }
 }

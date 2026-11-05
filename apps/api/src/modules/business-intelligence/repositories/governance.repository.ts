@@ -26,6 +26,15 @@ export class GovernanceRepository {
     };
     return transaction?operation(transaction):this.prisma.$transaction(operation,{timeout:10000});
   }
+  assignees(actor:AuthenticatedUser,input:unknown) {
+    requireBiAdmin(actor);const query=parse(governancePageSchema,input);
+    const where={tenantId:actor.tenantId,isActive:true,roles:{some:{role:{code:{in:['admin','editor']}}}}};
+    return this.prisma.$transaction(async tx=>{
+      const total=await tx.user.count({where});
+      const items=await tx.user.findMany({where,select:{id:true,email:true},orderBy:[{email:'asc'},{id:'asc'}],skip:(query.page-1)*20,take:20});
+      return {items,meta:{total,page:query.page,limit:20}};
+    },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead,timeout:10000});
+  }
   private async owner(tx:Prisma.TransactionClient,tenantId:string,id:string) {
     const owner=await tx.user.findFirst({where:{id,tenantId,isActive:true,roles:{some:{role:{code:{in:['admin','editor']}}}}},select:{id:true}});
     if(!owner) throw new ApplicationError('Owner must be an active member of this workspace','invalid_input','BI_GOAL_OWNER_INVALID');

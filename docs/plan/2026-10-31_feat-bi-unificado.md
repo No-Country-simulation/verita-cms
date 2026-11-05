@@ -1,6 +1,6 @@
 # Unificación y ampliación de BI
 
-**Fecha:** 2026-10-31. **Estado:** fase 1 aprobada; fase 2 aprobada; fase 3 [Actual] implementada y verificada localmente, pendiente de revisión/ACK; fases 4–5 pendientes de ACK.
+**Fecha:** 2026-10-31. **Estado:** fase 1 aprobada; fase 2 aprobada; fase 3 aprobada; fase 4 [Actual] implementada y verificada localmente, pendiente de revisión/ACK; fase 5 pendiente de ACK.
 
 **Autorización inicial:** el usuario solicitó «PLEASE IMPLEMENT THIS PLAN» y reprodujo el plan completo, incluyendo ejecución por fases y ACK del repositorio. Autoriza la fase 1; no agrupar fases ni interpretar esto como autorización de DDL persistente, modificación directa del schema, infraestructura o despliegue.
 
@@ -27,8 +27,8 @@ Cuatro entidades OLTP con FK por empresa y auditoría existente. Progreso crecie
 | --- | --- | --- |
 | 1. Contratos y diseño | Aprobada | Catálogo, validadores/tipos, contrato HTTP/temporal/permisos, borradores SQL/Prisma y verificación offline. Sin activación. |
 | 2. Datos y mediciones | Aprobada | Separar datos base de jobs stats; consultas DW, cohortes, filtros, comparaciones y evaluador compartido. PostgreSQL descartable/ACL y benchmark autorizados por separado. |
-| 3. Gestión y API | [Actual] | Tras ACK de schema, promover borradores con migración nueva, generar cliente; recursos KPI/OKR/avances, CAS, auditoría, idempotencia, asignaciones y cierre. Nuevos HTTP privados. |
-| 4. Interfaz y legado | Pendiente de ACK | Resumen/desgloses/gráficos/filtros, gestión KPI/OKR, Actividad operativa; única entrada BI, redirección y eliminación del feature antiguo, adaptadores compatibles. |
+| 3. Gestión y API | Aprobada | Tras ACK de schema, promover borradores con migración nueva, generar cliente; recursos KPI/OKR/avances, CAS, auditoría, idempotencia, asignaciones y cierre. Nuevos HTTP privados. |
+| 4. Interfaz y legado | [Actual] | Resumen/desgloses/gráficos/filtros, gestión KPI/OKR, Actividad operativa; única entrada BI, redirección y eliminación del feature antiguo, adaptadores compatibles. |
 | 5. Aceptación integral | Pendiente de ACK | Recorridos reales admin/editor/dos empresas, escritorio/móvil; caída DW, regresión, migración/ACL/restauración y documentación de habilitación. Sin despliegue remoto. |
 
 Cada fase termina con evidencia y commit sugerido; no marcar la siguiente como actual antes del ACK. Preparar todo el contenido revisable de la fase antes de solicitar aprobación de un paso protegido. Tests sólo contra recursos propios descartables verificados, sin usar DSN implícitos de entornos existentes.
@@ -156,3 +156,33 @@ Siguen pendientes: servicio de evaluaciones/procedencias y lote de metas automá
 **Commit sugerido:** `feat(bi): conectá la API y la evaluación idempotente de objetivos`
 
 **Siguiente ACK:** revisar/cerrar fase3 y autorizar fase4 de interfaz y retirada de Analítica. La aplicación persistente de migraciones conserva autorización separada y no es necesaria para revisar este código.
+
+## ACK de fase 4 (2026-11-01)
+
+El usuario respondió «Continuar» a la entrega y solicitud de ACK explícita de fase3. Autoriza interfaz unificada, gráficos/filtros/exportaciones, gestión KPI/OKR, integración de Actividad y retirada de pantalla antigua. La fase5 y la aplicación de migraciones persistentes conservan su autorización separada. Se agrega lectura administrativa privada `/bi/assignees` para seleccionar responsables activos de la propia empresa sin que la nueva UI consuma endpoints ajenos a `/bi/*`.
+
+## Entrega y verificación local de fase 4
+
+**Estado:** implementación y verificación local de interfaz/adaptadores completadas; revisión/ACK de cierre pendiente. No se inicia fase5.
+
+- Una sola entrada BI en sidebar; vistas Resumen, Desgloses, KPIs y OKRs, Estadística y Actividad; grupo administrativo conserva Ejecuciones/Operación/Configuración/Auditoría y sus restricciones. Eliminados `features/analytics` y el antiguo SummaryView. Rutas `/admin/analytics` y alias `/analytics` redirigen a BI Actividad; ayuda y E2E crítico actualizados. Tracking público, métricas por testimonio y consultas de scoring permanecen en Analytics.
+- Nuevos adaptadores y esquemas web validan contratos de overview/desgloses/catálogo/opciones/actividad/gestión. Las capacidades unificadas consultan exclusivamente `/bi/*`; sesión/CSRF mantienen su infraestructura común. No hay importaciones del workspace API ni Prisma en web.
+- Filtros analíticos con aplicación explícita, URL repetible, búsqueda/paginación de categorías/tags históricos, selección múltiple/`none`, rating, chips removibles y restablecimiento. `testimonialStatus` de URL se adapta a `status` analítico sin interferir con el estado de ejecuciones. Actividad tiene sus propias fechas/tipos/fuentes/página,20 filas y actualización sin polling/consulta de estado operativo.
+- Resumen de16 métricas, comparación previa, procedencias y antigüedad; cuatro gráficos Recharts y tabla diaria. Desgloses por estado/categoría/tag/rating/fuente y ranking20, barras de dimensiones filtrables con acción de teclado equivalente. Tablas y CSV conservan valores exactos, razones, alcance y corte; datos desconocidos nunca se convierten en cero. Sólo geometría usa Number; tooltips exactos incluso para9007199254740993. Estadística conserva sus gráficos, algoritmos y ventanas globales.
+- Gestión: creación/edición KPI/objetivo, responsable activo paginado admin, fechas/atajo trimestral, base/meta sin números predeterminados, alcances guardados y resultados automáticos/manuales. Activar/cerrar/archivar requiere confirmación; definiciones activas congeladas, historial manual paginado y controles de editor sólo para manual asignado. Versiones/conflictos recargan el recurso sin borrar borrador; éxito resetea formulario. Respuesta ambigua conserva intención/clave y sólo se reenvía explícitamente.
+- `GET /bi/assignees` admin privado, tenant desde sesión, roles activos y página20. Pruebas HTTP verifican403 de editor,400 de tenant inyectado y scope del actor; SQL verifica exclusión de empresa ajena/inactivos.
+- Compatibilidad: AnalyticsRepository delega a ActivityRepository de BI. Un único lector operativo comparte agregado/filas/snapshot para ámbito acumulado50 y actividad filtrada20. El adaptador `/bi/dashboard` delega a PeriodMeasurementsRepository/ExplorationRepository con modo interno explícito de último corte global y ceros de eventos históricos, conservando claves DW y CTR de2 decimales. No duplica consultas analíticas ni fórmulas; el modo nuevo mantiene corte de cierre/cobertura estricta. La rama legada no requiere privilegios sobre tablas opcionales. No se acepta un modo de consulta legado suministrado por HTTP.
+- **120/120 web** en15 suites focalizadas: contratos/URLs/precisión/CSV, resumen/desgloses, roles de objetivos, avance exacto, historial, conflicto con borrador conservado, replay ambiguo, identidad, estadísticas, configuración, operación y sidebar. Las pruebas anteriores de la pantalla retirada se reemplazan por verificaciones BI pertinentes, conservando regresiones operativas. La suite web completa posterior también aprobó **63 archivos/410 casos**; sólo emitió el aviso preexistente de carga de configuración Vite.
+- **187/187 API** en19 suites focalizadas, sin fallos/omisiones: mismo conjunto focalizado de fase3 actualizado con permiso de responsables, lector compartido y compatibilidad. El gate API completo posterior aprobó **82 suites/655 casos**; 29 suites/297 casos opt-in quedaron omitidos por no recibir sus recursos externos, sin fallos.
+- **15/15 OLTP** y **15/15 DW** contra PostgreSQL18.6 propios descartables. Además de persistencia/concurrencia/auditoría/idempotencia de fase3, verifican responsables activos/roles/tenant, actividad real22+1 eventos, fuentes/páginas20+2, Unicode160 y evento sobre entero seguro. DW verifica semántica global anterior vs cierre nuevo y ejecución legada tras revocar permisos sobre taxonomía/estadística. Limpieza de clusters/sockets/directorios al finalizar, sin bases compartidas.
+- Benchmark pequeño/disperso365d conserva su alcance sintético (tres empresas/seis filas de snapshots/diez eventos); cinco muestras finales51–90ms. No acredita volumetría, capacidad productiva ni aislamiento de recursos.
+- Chrome real mediante `apps/web/e2e/bi-unified-ui-local.mjs --run` con Next local127.0.0.1:3106: escritorio1440 y móvil390, redirección, gráficos, tooltip exacto, filtros URL, CSV, objetivo con un resultado automático y uno manual, asignación/avance de editor y cierre. API íntegramente interceptada con fixtures sintéticas: no prueba autenticación, enforcement comercial, cálculo DW ni persistencia reales de ese recorrido. Dos capturas sintéticas revisadas; sin overflow horizontal de página en móvil. Server Next propio detenido tras la prueba.
+- Build web de producción aprobado con origen API explícito local y sin despliegue; advertencias previas en auth/scoring/testimonials/use-toast, ajenas a estos cambios. Tipos API/web y lint de archivos afectados verificados por separado; no se desactivan reglas. `git diff --check` aprobado. No hay dependencias, infraestructura, schema ni migraciones nuevas en esta fase; no se ejecutó migrate deploy/db push, commit, push o despliegue.
+
+Reproducción web desde apps/web: `../../node_modules/.bin/vitest run src/features/business-intelligence src/components/dashboard/DashboardSidebar.test.tsx --maxWorkers=2`; `tsc --noEmit --incremental false`. Para navegador arrancar Next propio con `NEXT_PUBLIC_API_URL=/api/v1 API_BACKEND_ORIGIN=http://127.0.0.1:4106 ../../node_modules/.bin/next dev -p 3106 -H 127.0.0.1`, luego `node e2e/bi-unified-ui-local.mjs --run` y detener el servidor. Usa Chrome local o TEST_CHROME_EXECUTABLE explícito. Los dos harness SQL conservan los comandos opt-in documentados arriba y quedan fuera del patrón automático CI.
+
+**Pendiente de fase5:** servicios reales completos y matriz final de dos empresas/admin/editor, navegador escritorio/móvil sin interceptar, caída DW y regresión de tracking/scoring/publicación, migración/ACL/restauración y preparación de habilitación. La evidencia histórica de otros planes no se atribuye automáticamente a esta ampliación. DDL persistente conserva autorización propia.
+
+**Commit sugerido:** `feat(bi): unificá gráficos, objetivos y actividad en una sola interfaz`
+
+**Siguiente ACK:** revisar/cerrar fase4 y autorizar fase5 de validación integral local, sin despliegue remoto ni aplicación de migraciones a bases existentes.

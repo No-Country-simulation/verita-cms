@@ -41,7 +41,17 @@ const page = z
 const querySchema = z
   .object({
     view: z
-      .enum(['summary', 'runs', 'operation', 'settings', 'audit', 'statistics'])
+      .enum([
+        'summary',
+        'runs',
+        'operation',
+        'settings',
+        'audit',
+        'statistics',
+        'breakdowns',
+        'goals',
+        'activity',
+      ])
       .default('summary'),
     from: daySchema.optional(),
     to: daySchema.optional(),
@@ -82,7 +92,9 @@ export function parseBiQuery(params: URLSearchParams) {
   // When only an end date is shared, the default starts 29 days before that end date.
   if (!result.data.from && result.data.to)
     range.from = initialRange(new Date(`${result.data.to}T00:00:00Z`)).from;
-  const error = result.data.view === 'statistics' ? null : rangeError(range);
+  const error = ['statistics', 'goals', 'activity'].includes(result.data.view)
+    ? null
+    : rangeError(range);
   return error
     ? { error, query: null }
     : { error: null, query: { ...result.data, ...range } };
@@ -99,19 +111,34 @@ const queryKeys = [
   'requestStatus',
   'run',
   'request',
+  'categoryId',
+  'tagId',
+  'testimonialStatus',
+  'source',
+  'ratingMin',
+  'ratingMax',
+  'activityFrom',
+  'activityTo',
+  'activitySource',
+  'eventType',
+  'activityPage',
+  'goal',
+  'goalKind',
 ] as const;
 export function biHref(
   params: URLSearchParams,
-  changes: Partial<Record<(typeof queryKeys)[number], string | null>>,
+  changes: Record<string, string | string[] | null>,
 ) {
   const next = new URLSearchParams();
   for (const key of queryKeys) {
-    const value = params.get(key);
-    if (value !== null) next.set(key, value);
+    for (const value of params.getAll(key)) next.append(key, value);
   }
   for (const [key, value] of Object.entries(changes)) {
     if (value === null) next.delete(key);
-    else next.set(key, value);
+    else if (Array.isArray(value)) {
+      next.delete(key);
+      for (const item of value) next.append(key, item);
+    } else next.set(key, value);
   }
   if (next.get('view') === 'statistics') {
     for (const key of queryKeys) if (key !== 'view') next.delete(key);

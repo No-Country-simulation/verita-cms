@@ -15,6 +15,8 @@ import {EmptyGovernanceQueryDto,GovernanceListDto,GovernancePageDto,CreateKpiDto
 @RateLimit({limit:120,windowSeconds:60})
 export class BiGovernanceController {
   constructor(private readonly commands:GovernanceCommandService,private readonly evaluations:GovernanceEvaluationService) {}
+  @Get('assignees') @Roles('admin')
+  assignees(@CurrentUser() user:AuthenticatedUser,@Query() query:GovernancePageDto){return this.evaluations.assignees(user,query);}
   @Get('kpis') kpis(@CurrentUser() user:AuthenticatedUser,@Query() query:GovernanceListDto){return this.evaluations.read(user,'kpi',query);}
   @Get('objectives') objectives(@CurrentUser() user:AuthenticatedUser,@Query() query:GovernanceListDto){return this.evaluations.read(user,'objective',query);}
   @Get('kpis/:id') kpi(@CurrentUser() user:AuthenticatedUser,@Param('id',new ParseUUIDPipe()) id:string,@Query() _query:EmptyGovernanceQueryDto){return this.evaluations.detail(user,'kpi',id);}

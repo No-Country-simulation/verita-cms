@@ -97,6 +97,7 @@ export class GovernanceEvaluationService {
   async detail(actor:AuthenticatedUser,kind:'kpi'|'objective',id:string,now=new Date()){
     const result=await this.read(actor,kind,{},id,now);const item=result.items[0];if(!item)throw invalid();return item;
   }
+  assignees(actor:AuthenticatedUser,query:unknown){return this.goals.assignees(actor,query);}
   async history(actor:AuthenticatedUser,objectiveId:string,resultId:string,query:unknown){
     const page=await this.goals.progressHistory(actor,objectiveId,resultId,query);
     return {...page,items:page.items.map(row=>({id:row.id,value:row.value.toString(),effectiveDate:day(row.effectiveDate),

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
 export default function LegacyAliasPage() {
-  redirect('/admin/analytics');
+  redirect('/admin/business-intelligence?view=activity');
 }

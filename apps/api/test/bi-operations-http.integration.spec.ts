@@ -16,7 +16,10 @@ import { ApiResponseInterceptor } from '../src/common/interceptors/api-response.
 import { CsrfGuard } from '../src/common/guards/csrf.guard';
 import { RateLimitService } from '../src/common/services/rate-limit.service';
 import { SessionCsrfService } from '../src/common/services/session-csrf.service';
+import { IdempotencyService } from '../src/common/services/idempotency.service';
 import { RateLimitedError } from '../src/common/errors/application.error';
+import { PrismaService } from '../src/modules/database/prisma.service';
+import { BillingAccessRepository } from '../src/modules/billing/access';
 import { BiMetricsService } from '../src/modules/business-intelligence/services/bi-metrics.service';
 import { BusinessIntelligenceModule } from '../src/modules/business-intelligence/business-intelligence.module';
 import { applyWarehouseMigration } from '../src/modules/business-intelligence/repositories/warehouse-migrations';
@@ -35,8 +38,10 @@ const credentials = { findActiveUser: async (id: string) => [adminId, editorId, 
 @Global()
 @Module({ providers: [JwtService, SessionCsrfService,
   { provide: ConfigService, useValue: { getOrThrow: () => ({ jwt: { secret }, corsOrigin: 'http://localhost:3000' }) } },
-  { provide: CredentialRepository, useValue: credentials }, { provide: RateLimitService, useValue: quota }],
-exports: [JwtService, ConfigService, CredentialRepository, RateLimitService, SessionCsrfService] })
+  { provide: CredentialRepository, useValue: credentials }, { provide: RateLimitService, useValue: quota },
+  { provide: PrismaService, useValue: {} }, { provide: BillingAccessRepository, useValue: { checkMutation: jest.fn() } },
+  { provide: IdempotencyService, useValue: { execute: jest.fn(), executePrepared: jest.fn() } }],
+exports: [JwtService, ConfigService, CredentialRepository, RateLimitService, SessionCsrfService, PrismaService, BillingAccessRepository, IdempotencyService] })
 class HttpFixtureCommonModule {}
 
 const databaseTests = adminUrl ? describe : describe.skip;

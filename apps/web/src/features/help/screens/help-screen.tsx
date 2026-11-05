@@ -192,7 +192,7 @@ export default function HelpScreen() {
                 </li>
                 <li>
                   Consultá{' '}
-                  <Link className={linkClass} href="/admin/analytics">
+                  <Link className={linkClass} href="/admin/business-intelligence?view=activity">
                     Analítica
                   </Link>{' '}
                   para ver las interacciones registradas y abrir la historia

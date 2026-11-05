@@ -191,9 +191,9 @@ export default function StatisticsView({
     <div className="mt-7 min-w-0">
       <h2 className="text-2xl font-semibold">Analítica estadística</h2>
       <p className="mt-3 max-w-prose text-sm">
-        Creaciones observadas, temas de tu taxonomía y cambios para revisar.
-        Cada sección usa la ventana indicada aquí; los filtros del resumen no se
-        aplican.
+        Alcance global de tu empresa: creaciones observadas, temas de tu
+        taxonomía y cambios para revisar. Cada sección usa la ventana indicada
+        aquí; los filtros del resumen no se aplican.
       </p>
       {resource.loading && <Loading>Cargando analítica estadística…</Loading>}
       {resource.refreshing && data && (

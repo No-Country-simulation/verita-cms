@@ -58,7 +58,6 @@ const navItems: NavItem[] = [
   },
   { label: 'Categorías', href: '/admin/categories', icon: FolderOpen },
   { label: 'Etiquetas', href: '/admin/tags', icon: Tag },
-  { label: 'Analítica', href: '/admin/analytics', icon: BarChart3 },
   {
     label: 'Inteligencia de negocio',
     href: '/admin/business-intelligence',
