@@ -5,12 +5,17 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
-### Cambiado
-- Reorganización integral de la documentación del repositorio según la guía de documentación (estructura plana en `docs/`, archivos estándar en raíz, `AGENTS.md` conciso y planes por fase en `docs/plans/`).
-
 ### Agregado
+- Configuración estándar para Antigravity CLI: `GEMINI.md`, reglas modulares con frontmatter YAML en `.agents/rules/`, subagente de revisión de solo lectura `.agents/agents/code-reviewer.md`, hook `PreToolUse` en `.agents/hooks.json` (`scripts/hooks/protect-files.mjs` + tests) y plantilla personal `docs/antigravity-settings.example.json`.
 - Archivos raíz `CONTRIBUTING.md`, `CHANGELOG.md`, `LICENSE` y punteros de agentes (`CLAUDE.md`, `.github/copilot-instructions.md`).
 - Plantillas de issues en `.github/ISSUE_TEMPLATE/` y plantilla de planes en `docs/plans/TEMPLATE.md`.
+
+### Cambiado
+- Adopción explícita de Trunk-Based Development (ramas cortas y PR directo a `main`) en `CONTRIBUTING.md`.
+- Reorganización integral de la documentación del repositorio según la guía de documentación (estructura plana en `docs/`, archivos estándar en raíz, `AGENTS.md` conciso y planes por fase en `docs/plans/`).
+
+### Eliminado
+- Regla legada sin frontmatter `.agents/rules/RULES.md`, carpeta `.agents/prompts/` y 7 skills ajenas al stack del proyecto.
 
 ## [0.1.0] - 2026-10-25
 

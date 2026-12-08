@@ -1,0 +1,36 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/settings.json",
+  "agentMode": "default",
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "allow": [
+      "command(npm test)",
+      "command(regex:npm run (lint|typecheck|dev|build))",
+      "command(npm run db:generate --workspace @testimonial-cms/api)",
+      "command(node --test)",
+      "command(git status)",
+      "command(git diff)",
+      "command(git log)"
+    ],
+    "ask": [
+      "command(git push)",
+      "command(npm ci)",
+      "command(npm install)",
+      "command(regex:npx prisma migrate .*)",
+      "command(regex:docker compose .*)",
+      "mcp(*)"
+    ],
+    "deny": [
+      "read_file(.env)",
+      "write_file(.env)",
+      "read_file(apps/api/.env)",
+      "write_file(apps/api/.env)",
+      "read_file(apps/web/.env.local)",
+      "write_file(apps/web/.env.local)",
+      "command(cat .env)",
+      "write_file(.git/)",
+      "command(sudo)",
+      "command(rm -rf)"
+    ]
+  }
+}
