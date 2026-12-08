@@ -15,7 +15,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Reorganización integral de la documentación del repositorio según la guía de documentación (estructura plana en `docs/`, archivos estándar en raíz, `AGENTS.md` conciso y planes por fase en `docs/plans/`).
 
 ### Eliminado
-- Regla legada sin frontmatter `.agents/rules/RULES.md`, carpeta `.agents/prompts/` y 7 skills ajenas al stack del proyecto.
+- Regla legada sin frontmatter `.agents/rules/RULES.md`, carpeta `.agents/prompts/` y todas las skills personalizadas en `.agents/skills/` (conservando únicamente las 11 skills de Vercel, Supabase y Railway registradas en `skills-lock.json`).
 
 ## [0.1.0] - 2026-10-25
 
