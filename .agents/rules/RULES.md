@@ -21,7 +21,7 @@
 
 ## 3. Seguridad
 
-- Nunca persistir secretos, contraseñas, tokens o PII en archivos de contexto (AGENTS.md, llm.txt, docs/, .agents/)
+- Nunca persistir secretos, contraseñas, tokens o PII en archivos de contexto (AGENTS.md, docs/, .agents/)
 - API Keys: almacenar SOLO el hash HMAC-SHA256 con pepper; nunca en texto plano
 - Webhooks: firmar payload con HMAC-SHA256; verificar con `timingSafeEqual` (no `===`)
 - JWT: access token en cookie HttpOnly `accessToken` (15 min), refresh en cookie path-scoped `refreshToken` (7 días)
@@ -52,8 +52,8 @@
 
 ## 7. Flujo HITL (Human-in-the-Loop)
 
-- Leer la sección "Contexto y Restricciones" del plan activo en `docs/plan/` antes de ejecutar
-- Ejecutar **UNA sola fase** del plan marcada como `[Actual]`
+- Leer la sección "Contexto que el agente debe leer" del plan activo en `docs/plans/` antes de ejecutar
+- Ejecutar **UNA sola fase** del plan marcada como `En curso`
 - Al finalizar: proponer commit siguiendo el estándar y **detenerse**
 - Esperar ACK humano explícito antes de avanzar a la siguiente fase
 - Ante cualquier ambigüedad o contradicción: **preguntar al humano**, nunca asumir ni inventar
@@ -63,12 +63,12 @@
 
 - Documentar SOLO la porción del sistema afectada por el issue o feature actual
 - No intentar documentar exhaustivamente todo el sistema legado antes de desarrollar
-- Actualizar `docs/modules/<módulo>.md` tras cada feature que modifique ese módulo
-- Actualizar `llm.txt` y `AGENTS.md` solo cuando haya cambios arquitectónicos reales
+- Actualizar el documento correspondiente en `docs/` y `CHANGELOG.md` si cambia una regla, rol, arquitectura o modelo de datos
+- Actualizar `AGENTS.md` solo cuando haya cambios reales en comandos, arquitectura o límites (mantener < 150 líneas)
 
 ## 9. Commits
 
-Usar **Conventional Commits** (referencia: `docs/collaboration/02_git_workflow.md`):
+Usar **Conventional Commits** (referencia: `CONTRIBUTING.md`):
 ```
 <tipo>[ámbito]: <descripción imperativa breve>
 ```

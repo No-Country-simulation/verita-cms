@@ -9,10 +9,9 @@
 ```
 Contexto del Proyecto:
 - Leer: AGENTS.md (fronteras operativas y reglas)
-- Leer: llm.txt (stack y arquitectura)
-- Leer: docs/technical/01_architecture.md (restricciones macro)
-- Leer: docs/domain/business_rules.md (invariantes de negocio)
-- Leer: docs/modules/<MÓDULO-AFECTADO>.md (contrato del módulo)
+- Leer: docs/sad.md (arquitectura y restricciones)
+- Leer: docs/business_rules.md (invariantes de negocio)
+- Leer: docs/roles.md (permisos y autorización)
 - Leer: .agents/rules/RULES.md (reglas operativas)
 
 Código a Revisar:
@@ -26,7 +25,7 @@ Criterios de Revisión (marcar los aplicables):
 - [ ] Tests (¿coverage > 80%? ¿casos edge cubiertos?)
 - [ ] Arquitectura (¿respeta capas NestJS? ¿feature-oriented en frontend?)
 - [ ] Convenciones (¿nombres en inglés? ¿Conventional Commits?)
-- [ ] Documentación (¿docs/modules/ actualizado?)
+- [ ] Documentación (¿`docs/` y `CHANGELOG.md` actualizados si aplica?)
 
 Formato de Salida Requerido:
 1. **BLOQUEANTES** (deben resolverse antes de merge)
@@ -45,10 +44,9 @@ Formato de Salida Requerido:
 ```
 Contexto del Proyecto:
 - Leer: AGENTS.md
-- Leer: llm.txt
-- Leer: docs/technical/01_architecture.md
-- Leer: docs/domain/business_rules.md
-- Leer: docs/modules/api-testimonials.md
+- Leer: docs/sad.md
+- Leer: docs/business_rules.md
+- Leer: docs/roles.md
 - Leer: .agents/rules/RULES.md
 
 Código a Revisar:

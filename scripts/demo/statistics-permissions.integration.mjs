@@ -87,7 +87,7 @@ test(
         );
         project.sql(
           readFileSync(
-            resolve(root, `docs/operations/demo/${name}-bootstrap.sql`),
+            resolve(root, `scripts/demo/sql/${name}-bootstrap.sql`),
             'utf8',
           ),
         );
@@ -136,13 +136,13 @@ test(
         }
         project.sql(
           readFileSync(
-            resolve(root, `docs/operations/demo/${name}-grants.sql`),
+            resolve(root, `scripts/demo/sql/${name}-grants.sql`),
             'utf8',
           ),
         );
         project.sql(
           readFileSync(
-            resolve(root, `docs/operations/demo/${name}-statistics-grants.sql`),
+            resolve(root, `scripts/demo/sql/${name}-statistics-grants.sql`),
             'utf8',
           ),
         );
