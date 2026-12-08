@@ -8,18 +8,17 @@
 
 ```
 Contexto del Proyecto:
-- Leer: AGENTS.md (fronteras operativas)
-- Leer: llm.txt (stack y estructura completa)
-- Leer: docs/technical/01_architecture.md (restricciones arquitectónicas)
-- Leer: docs/domain/business_rules.md (invariantes de negocio aplicables)
-- Leer: docs/plan/<FECHA>_<NOMBRE-FEATURE>.md (plan HITL activo)
-- Leer: docs/modules/<MÓDULO-AFECTADO>.md (especificación del módulo)
+- Leer: AGENTS.md (fronteras operativas y comandos)
+- Leer: docs/sad.md (restricciones arquitectónicas)
+- Leer: docs/business_rules.md (invariantes de negocio aplicables)
+- Leer: docs/roles.md (matriz de roles y permisos)
+- Leer: docs/plans/<FECHA>_<NOMBRE-FEATURE>.md (plan activo por fases)
 
 Skill a aplicar:
 - .agents/skills/<NOMBRE-SKILL>/SKILL.md
 
 Tarea:
-Ejecuta ÚNICAMENTE la Fase <N> del plan docs/plan/<FECHA>_<NOMBRE-FEATURE>.md.
+Ejecuta ÚNICAMENTE la Fase <N> del plan docs/plans/<FECHA>_<NOMBRE-FEATURE>.md.
 
 Módulos afectados:
 - apps/api/src/modules/<módulo>/
@@ -44,17 +43,16 @@ Al completar la fase, mostrar:
 ```
 Contexto del Proyecto:
 - Leer: AGENTS.md
-- Leer: llm.txt
-- Leer: docs/technical/01_architecture.md
-- Leer: docs/domain/business_rules.md
-- Leer: docs/plan/2026-09-20_moderacion-bulk.md
-- Leer: docs/modules/api-testimonials.md
+- Leer: docs/sad.md
+- Leer: docs/business_rules.md
+- Leer: docs/roles.md
+- Leer: docs/plans/2026-12-07_moderacion-bulk.md
 
 Skill a aplicar:
 - .agents/skills/node-next-api-engineering/SKILL.md
 
 Tarea:
-Ejecuta ÚNICAMENTE la Fase 2 del plan docs/plan/2026-09-20_moderacion-bulk.md.
+Ejecuta ÚNICAMENTE la Fase 2 del plan docs/plans/2026-12-07_moderacion-bulk.md.
 
 Módulos afectados:
 - apps/api/src/modules/testimonials/

@@ -44,7 +44,7 @@ test('TLS, role separation, effective denials and real registration on PostgreSQ
       const sql = text => execFileSync('docker', ['exec', '-i', id, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'],
         { input: text, stdio: ['pipe', 'pipe', 'pipe'] });
       sql('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;\n');
-      sql(readFileSync(resolve(root, `docs/operations/demo/${project}-bootstrap.sql`), 'utf8'));
+      sql(readFileSync(resolve(root, `scripts/demo/sql/${project}-bootstrap.sql`), 'utf8'));
       servers[project] = { sql, port };
     }
     const schema = execFileSync(process.execPath, [resolve(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--from-empty',
@@ -56,7 +56,7 @@ test('TLS, role separation, effective denials and real registration on PostgreSQ
     }
     servers.warehouse.sql("SET ROLE bi_migrator; INSERT INTO etl.schema_migrations(version, checksum) VALUES ('0004_bi_operations.sql', repeat('0',64));");
     for (const project of ['oltp', 'warehouse']) {
-      servers[project].sql(readFileSync(resolve(root, `docs/operations/demo/${project}-grants.sql`), 'utf8'));
+      servers[project].sql(readFileSync(resolve(root, `scripts/demo/sql/${project}-grants.sql`), 'utf8'));
     }
     const connection = (role, project, tls = true, ca = join(directory, 'server.crt'), host = 'localhost') => {
       servers[project].sql(`ALTER ROLE ${role} LOGIN;`); // Fixed fixture role names only.

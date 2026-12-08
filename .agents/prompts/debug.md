@@ -8,10 +8,9 @@
 
 ```
 Contexto del Proyecto:
-- Leer: AGENTS.md (fronteras operativas)
-- Leer: llm.txt (stack y estructura)
-- Leer: docs/modules/<MÓDULO-AFECTADO>.md (especificación del módulo)
-- Leer: docs/domain/business_rules.md (reglas de negocio relacionadas)
+- Leer: AGENTS.md (fronteras operativas y comandos)
+- Leer: docs/sad.md (arquitectura y contenedores)
+- Leer: docs/business_rules.md (reglas de negocio relacionadas)
 
 Problema Observado:
 <Descripción del comportamiento incorrecto>
@@ -32,7 +31,7 @@ Información de Diagnóstico:
 
 Restricciones:
 1. NO alterar comportamiento de otros módulos
-2. NO introducir workarounds que violen las reglas de negocio en docs/domain/business_rules.md
+2. NO introducir workarounds que violen las reglas de negocio en docs/business_rules.md
 3. Proponer la causa raíz ANTES de escribir el fix
 4. Si la causa requiere cambios en schema.prisma → solicitar ACK humano antes de proceder
 
@@ -50,9 +49,8 @@ Entregable esperado:
 ```
 Contexto del Proyecto:
 - Leer: AGENTS.md
-- Leer: llm.txt
-- Leer: docs/modules/api-webhooks.md
-- Leer: docs/domain/business_rules.md
+- Leer: docs/sad.md
+- Leer: docs/business_rules.md
 
 Problema Observado:
 Los webhooks se envían duplicados cuando un testimonio es aprobado en ráfaga de múltiples requests.

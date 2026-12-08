@@ -8,10 +8,9 @@
 
 ```
 Contexto del Proyecto:
-- Leer: AGENTS.md (fronteras operativas)
-- Leer: llm.txt (stack y estructura)
-- Leer: docs/technical/01_architecture.md (restricciones arquitectónicas)
-- Leer: docs/modules/<MÓDULO-AFECTADO>.md (contrato actual del módulo)
+- Leer: AGENTS.md (fronteras operativas y comandos)
+- Leer: docs/sad.md (restricciones arquitectónicas)
+- Leer: docs/business_rules.md (invariantes de negocio)
 
 Skill a aplicar:
 - .agents/skills/<NOMBRE-SKILL>/SKILL.md (ej: javascript-typescript-engineering)
@@ -47,9 +46,8 @@ Al finalizar, mostrar:
 ```
 Contexto del Proyecto:
 - Leer: AGENTS.md
-- Leer: llm.txt
-- Leer: docs/technical/01_architecture.md
-- Leer: docs/modules/api-testimonials.md
+- Leer: docs/sad.md
+- Leer: docs/business_rules.md
 
 Skill a aplicar:
 - .agents/skills/javascript-typescript-engineering/SKILL.md

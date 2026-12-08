@@ -1,6 +1,6 @@
 # Recorridos de navegador
 
-La suite web ejecutable vive en los archivos `*.test.tsx` de cada feature. Esos tests cubren nombres accesibles, foco del menú móvil, captura, errores y moderación con Testing Library. Este directorio conserva el recorrido exploratorio histórico de la fase 6. El runner Playwright de fase 2 vive en `apps/web/e2e/`, con configuración `apps/web/playwright.config.ts`; consultá [preparación, contratos y evidencia](../../../../../docs/technical/e2e.md). Su ejecución completa se registra en el plan activo; integración como gate CI en fase 3 pendiente. No hay una integración de axe en CI.
+La suite web ejecutable vive en los archivos `*.test.tsx` de cada feature. Esos tests cubren nombres accesibles, foco del menú móvil, captura, errores y moderación con Testing Library. Este directorio conserva el recorrido exploratorio histórico. El runner Playwright vive en `apps/web/e2e/`, con configuración `apps/web/playwright.config.ts`; consultá [estrategia de testing](../../../../../docs/testing.md). No hay una integración de axe en CI.
 
 ## Recorrido local de la fase 6
 
